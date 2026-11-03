@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>Rider · issues, lost items, office</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="rider.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="mapgl.local.js"></script>
+<script src="kit.js"></script>
+<script src="routes.js"></script>
+<script src="rider.js"></script>
+<script src="2026-11-04-gallery.js"></script>
+<style>
+  /* FEAT-4 (report an issue + lost item, HOLE-9), the PBX rule (owner 3 Nov: nobody sees anybody's number; every call goes
+     through the company), and FEAT-11's rider half (the office number baked into the build, reachable when our server is not). */
+  .pg { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--ground); padding-top: 54px; }
+  .pg.on-surface { background: var(--surface); }
+  .bodyx { flex: 1; min-height: 0; overflow: hidden; padding: 0 var(--margin) 34px; display: flex; flex-direction: column; gap: var(--s4); }
+  .h1 { font: var(--t-large); color: var(--ink); margin-top: var(--s2); }
+  .lead2 { font: var(--t-body); color: var(--ink-2); margin-top: -8px; }
+  .grp { background: var(--surface); border-radius: var(--r-card); padding: 0 var(--s4); box-shadow: var(--e1); }
+  .on-surface .grp { background: var(--surface-2); box-shadow: none; }
+  .grp .row { width: 100%; text-align: left; }
+  .grp .row + .row { border-top: 1px solid var(--hairline); }
+  .lbl2 { font: var(--t-secondary-strong); color: var(--ink-2); margin-bottom: calc(-1 * var(--s2)); }
+  .chips2 { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .chips2 .chip { height: 44px; padding: 0 var(--s4); font: var(--t-body-strong); }
+  .chips2 .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); box-shadow: none; }
+  .ta { min-height: 96px; border-radius: var(--r-control); background: var(--surface-2); padding: var(--s3) var(--s4); font: var(--t-body); color: var(--ink); }
+  .ta.ph { color: var(--ink-3); }
+  .inp { height: 52px; border-radius: var(--r-control); background: var(--surface-2); padding: 0 var(--s4); display: flex; align-items: center; gap: var(--s2); font: var(--t-body); color: var(--ink); }
+  .inp.ph { color: var(--ink-3); }
+  .inp svg { width: 20px; height: 20px; color: var(--ink-2); }
+  .info { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--surface-2); font: var(--t-secondary); color: var(--ink-2); }
+  .info svg { width: 20px; height: 20px; color: var(--ink); flex: none; }
+  .info b { display: block; font: var(--t-body-strong); color: var(--ink); }
+  .info.warn { background: var(--warn-soft); } .info.warn svg { color: var(--warn); }
+  .info.danger { background: var(--danger-soft); } .info.danger svg { color: var(--danger); }
+  .footbtn { margin-top: auto; display: flex; flex-direction: column; gap: var(--s2); }
+  .caseno { font: var(--t-secondary-strong); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .tl { position: relative; display: flex; flex-direction: column; }
+  .tl::before { content: ''; position: absolute; left: 11px; top: 14px; bottom: 14px; width: 2px; background: var(--surface-3); }
+  .tl-i { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--s3); align-items: flex-start; padding: 8px 0; }
+  .tl-i .d { width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink-3), 0 0 0 3px var(--surface); display: grid; place-items: center; }
+  .tl-i .d svg { width: 14px; height: 14px; stroke-width: 2.5; }
+  .tl-i.ok .d { background: var(--ok); color: #fff; box-shadow: 0 0 0 3px var(--surface); }
+  .tl-i.now .d { box-shadow: inset 0 0 0 7px var(--ink), 0 0 0 3px var(--surface); }
+  .tl-i .t b { display: block; font: var(--t-body-strong); color: var(--ink); } .tl-i .t span { font: var(--t-secondary); color: var(--ink-2); }
+  .tl-i.todo .t b { color: var(--ink-3); font-weight: 500; }
+  .tl-i time { font: var(--t-secondary); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .ph-ph { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; outline: 1.5px dashed var(--ink-3); outline-offset: 0; font: var(--t-secondary-strong); color: var(--ink-2); }
+  .callsheet .big { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s2); padding: var(--s4) 0 var(--s2); }
+  .callsheet .ring { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: var(--on-brand); box-shadow: 0 0 0 10px var(--brand-soft); }
+  .callsheet .ring svg { width: 30px; height: 30px; }
+  .callsheet h2 { font: var(--t-title); color: var(--ink); margin-top: var(--s3); }
+  .callsheet p { font: var(--t-body); color: var(--ink-2); }
+  .tripmini { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e1); }
+  .tripmini .t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .tripmini .t b { font: var(--t-body-strong); } .tripmini .t span { font: var(--t-secondary); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .outage { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--surface); border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--e-sheet); padding: 8px var(--margin) 42px; display: flex; flex-direction: column; gap: var(--s4); }
+  .outage .num { font: var(--t-title); font-variant-numeric: tabular-nums; color: var(--ink); text-align: center; }
+</style>
+</head>
+<body>
+<script>
+  const i = G.i, RD = ECO.RIDE, DV = RD.driver
+  const nav = (t, ic = 'arrow-left') => `<nav class="nav"><button class="navbtn" aria-label="Հետ">${i(ic)}</button><span class="navttl">${t}</span><span class="navend"></span></nav>`
+  const row = (ic, t1, t2, o = {}) => `<button class="row"><span class="ic"${o.tone ? ` style="color:var(--${o.tone})"` : ''}>${i(ic)}</span><span class="txt"><span class="t1">${t1}</span>${t2 ? `<span class="t2">${t2}</span>` : ''}</span><span class="end">${i('chevron-right')}</span></button>`
+  const chips = (xs, on) => `<div class="chips2" role="radiogroup">${xs.map((x) => `<button class="chip" role="radio" aria-pressed="${x === on}">${x}</button>`).join('')}</div>`
+  const tripmini = `<div class="tripmini">${R.car('city', 56, 28, '')}<span class="t"><b>Երեկ, 22:40 · ${ECO.amd(1100)}</b><span>${RD.pickup} → ${RD.drop}</span></span>${R.plate(DV.plate)}</div>`
+  const pg = (h, surf) => `<div class="pg${surf ? ' on-surface' : ''}">${h}</div>`
+
+  G.page({
+    title: 'Rider · Report an issue, lost item, call the office (FEAT-4, FEAT-11)',
+    sub: 'Entry from a past ride and from Account; lost-item form and its status; fare and safety; every call through the company (no numbers either way); the office line when our server is down',
+    spec: `<h3>Որտեղից է բացվում</h3><ul><li>Ուղևորությունների պատմություն → ուղևորություն → «Խնդիր ունեմ»։ Հաշիվ → «Օգնություն»։ Ավարտի էկրանին՝ «Մոռացե՞լ եք ինչ-որ բան» տող (առաջին 24 ժամը)։</li></ul>
+      <h3>Մոռացված իր (FEAT-4)</h3><ul><li>Ի՞նչ (չիպեր + նկարագրություն), որտեղ էր, ինչպես կապվել։ Ուղևորը <b>վարորդի համարը չի ստանում</b>. օֆիսը կապում է երկուսին (PBX)։ Եթե մոռացվածը հեռախոսն է, կարելի է նշել այլ համար։</li>
+      <li>Դիմումը ստանում է համար (Դ-0142) և կարգավիճակ. Ընդունված → Վարորդին հարցրինք → Գտնվել է / Չգտնվեց → Վերադարձված։ Ամեն փոփոխության վրա՝ push։</li></ul>
+      <h3>Գին, վարորդ, անվտանգություն</h3><ul><li>«Գինը սխալ է»՝ պատճառ + մեկնաբանություն, պատասխան 24 ժամում։ Ճշգրտումը՝ console-ի «Գումարային ճշգրտումներ»-ով։</li>
+      <li>«Անվտանգություն»՝ առաջինը 112-ն է (կարմիր), հետո՝ ձևը։</li></ul>
+      <h3>Զանգեր (PBX, սեփականատեր 3 նոյ.)</h3><ul><li>«Զանգել վարորդին»-ը հավաքում է ընկերության համարը և ներքին համար։ Ոչ ուղևորը, ոչ վարորդը մյուսի համարը չեն տեսնում։ Ներքին համարների սխեման դեռ կքննարկվի սեփականատիրոջ հետ (գծիկավոր շրջանակ)։</li></ul>
+      <h3>Երբ մեր սերվերը չի պատասխանում (FEAT-11)</h3><ul><li>Օֆիսի համարը ներկառուցված է հավելվածում. 2 անհաջող փորձից հետո՝ ներքևի թերթ «Պատվիրեք հեռախոսով»։ Առանց մուտքի և առանց ցանցի աշխատող միակ կոճակը։</li></ul>`,
+    states: [
+      { id: 'entry', group: 'Entry', label: 'Past ride → help', note: 'Ride detail from History: the help rows sit under the receipt. «Մոռացել եմ իրս» is its own row because it is the most common (and time-critical) case',
+        html: () => pg(`${nav('Ուղևորություն')}<div class="bodyx">${tripmini}
+          <div class="grp">${row('receipt', 'Կտրոն', 'Ֆիսկալ կտրոն · ' + ECO.FISCAL.no)}${row('star', 'Գնահատել', 'Դեռ չեք գնահատել')}</div>
+          <div class="lbl2">Օգնություն</div>
+          <div class="grp">${row('briefcase', 'Մոռացել եմ իրս մեքենայում', 'Կօգնենք գտնել')}${row('triangle-alert', 'Խնդիր ունեմ', 'Գին, վարորդ, երթուղի, այլ')}${row('headset', 'Զանգել օֆիս', 'Eco Taxi · ' + G.OFFICE)}</div></div>`) },
+      { id: 'pick', group: 'Entry', label: 'What happened?', note: 'One list, five reasons. Safety is last in the list but red, and opens with 112 first',
+        html: () => pg(`${nav('Խնդիր ունեմ', 'x')}<div class="bodyx"><div class="h1">Ի՞նչ է պատահել</div>${tripmini}
+          <div class="grp">${row('briefcase', 'Մոռացել եմ իր', '')}${row('banknote', 'Գինը սխալ է', '')}${row('user-x', 'Վարորդի վարքը', '')}${row('route', 'Երթուղին / կանգառները', '')}${row('shield-alert', 'Անվտանգություն', '', { tone: 'danger' })}${row('message-square', 'Այլ', '')}</div></div>`, true) },
+      { id: 'lost', group: 'Lost item', label: 'Lost item · form', note: 'Chips first (one tap), a sentence second. The rider\'s OWN number is shown to them (it is theirs); an alternative number if the lost thing is the phone',
+        html: () => pg(`${nav('Մոռացված իր', 'x')}<div class="bodyx"><div class="lbl2">Ի՞նչ եք մոռացել</div>${chips(['Հեռախոս', 'Պայուսակ', 'Բանալիներ', 'Դրամապանակ', 'Հովանոց', 'Այլ'], 'Պայուսակ')}
+          <div class="ta">Սև կաշվե պայուսակ, մեջը՝ նոթբուք<span class="caret" style="display:inline-block;width:2px;height:18px;background:var(--brand-ink);vertical-align:-3px"></span></div>
+          <div class="lbl2">Որտե՞ղ էր</div>${chips(['Հետևում', 'Առջևում', 'Բեռնախցիկում', 'Չգիտեմ'], 'Հետևում')}
+          <div class="info">${i('phone-incoming')}<span><b>Օֆիսը կզանգի ձեզ</b>091 23-45-67 համարին · վարորդը ձեր համարը չի տեսնի</span></div>
+          <div class="footbtn"><button class="btn btn-quiet">Կապվել այլ համարով</button><button class="btn btn-brand">Ուղարկել</button></div></div>`, true) },
+      { id: 'lost-sent', group: 'Lost item', label: 'Lost item · status', note: 'The case card: number, where it stands, what happens next. Push on every step. No driver number anywhere: the office bridges',
+        html: () => pg(`${nav('Դիմում', 'x')}<div class="bodyx"><div><div class="h1">Փնտրում ենք</div><div class="caseno">Դիմում Դ-0142 · Սև պայուսակ</div></div>
+          <div class="tl">
+            <div class="tl-i ok"><span class="d">${i('check')}</span><span class="t"><b>Ընդունվեց</b><span>Օֆիսը տեսել է ձեր դիմումը</span></span><time>9:12</time></div>
+            <div class="tl-i now"><span class="d"></span><span class="t"><b>Վարորդին հարցրինք</b><span>Արամը կստուգի մեքենան հաջորդ կանգառում</span></span><time>9:15</time></div>
+            <div class="tl-i todo"><span class="d"></span><span class="t"><b>Գտնվե՞լ է</b></span><time></time></div>
+            <div class="tl-i todo"><span class="d"></span><span class="t"><b>Վերադարձված է</b></span><time></time></div></div>
+          ${tripmini}
+          <div class="footbtn"><button class="btn btn-quiet">${i('headset')}Զանգել օֆիս</button></div></div>`, true) },
+      { id: 'lost-found', group: 'Lost item', label: 'Lost item · found', note: 'Found: the office says where and when to collect it. How it gets back (office pickup vs. a paid delivery ride) is an open owner question — drawn as office pickup',
+        html: () => pg(`${nav('Դիմում', 'x')}<div class="bodyx"><div><div class="h1">Գտնվեց</div><div class="caseno">Դիմում Դ-0142 · Սև պայուսակ</div></div>
+          <div class="info" style="background:var(--ok-soft)">${i('package-check')}<span><b>Պայուսակը օֆիսում է</b>Վերցրեք այսօր 10:00–20:00 · Արշակունյաց 34 · ցույց տվեք դիմումի համարը</span></div>
+          <div class="tl">
+            <div class="tl-i ok"><span class="d">${i('check')}</span><span class="t"><b>Ընդունվեց</b></span><time>9:12</time></div>
+            <div class="tl-i ok"><span class="d">${i('check')}</span><span class="t"><b>Վարորդին հարցրինք</b></span><time>9:15</time></div>
+            <div class="tl-i ok"><span class="d">${i('check')}</span><span class="t"><b>Գտնվել է</b><span>Վարորդը հանձնեց օֆիսին</span></span><time>9:58</time></div>
+            <div class="tl-i todo"><span class="d"></span><span class="t"><b>Վերադարձված է</b></span><time></time></div></div>
+          <div class="footbtn"><button class="btn btn-quiet">${i('map')}Բացել քարտեզում</button></div></div>`, true) },
+      { id: 'fare', group: 'Other reasons', label: 'Fare is wrong', note: 'Reason chips + a sentence. The answer comes from the office (console «Գումարային ճշգրտումներ»); the screen does not promise money back (there are no refunds)',
+        html: () => pg(`${nav('Գինը սխալ է', 'x')}<div class="bodyx">${tripmini}<div class="lbl2">Ի՞նչն է սխալ</div>${chips(['Վարորդը ուշ ավարտեց', 'Երկար ճանապարհով գնաց', 'Սխալ սակագին', 'Սպասումը սխալ է', 'Այլ'], 'Վարորդը ուշ ավարտեց')}
+          <div class="ta ph">Գրեք մի քանի բառ (ոչ պարտադիր)</div>
+          <div class="info">${i('clock')}<span><b>Կպատասխանենք 24 ժամում</b>Օֆիսը կստուգի երթուղին և կգրի ձեզ այստեղ</span></div>
+          <div class="footbtn"><button class="btn btn-brand">Ուղարկել</button></div></div>`, true) },
+      { id: 'safety', group: 'Other reasons', label: 'Safety', note: 'If it is happening now: 112 first, red. The report form comes second and goes to the office as urgent',
+        html: () => pg(`${nav('Անվտանգություն', 'x')}<div class="bodyx"><div class="info danger">${i('siren')}<span><b>Վտանգի մեջ եք հիմա՞</b>Զանգեք 112 · հետո՝ օֆիս</span></div>
+          <a class="btn btn-danger" href="tel:112" style="text-decoration:none">${i('phone')}Զանգել 112</a>
+          <div class="lbl2">Կամ պատմեք մեզ</div><div class="ta ph">Ի՞նչ է պատահել</div>
+          <div class="footbtn"><button class="btn btn-quiet">${i('headset')}Զանգել օֆիս</button><button class="btn btn-brand">Ուղարկել որպես շտապ</button></div></div>`, true) },
+      { id: 'call', group: 'Calls (PBX)', label: 'Call the driver · through the company', note: 'Tapping «Զանգել» in the ride. No number on screen: the phone dials the company line and an internal extension. The extension scheme is still to be designed with the owner (dashed placeholder)',
+        time: '9:47', html: () => `<div class="map" id="map" data-overlay aria-hidden="true"></div><div class="scrim"></div>
+          <section class="sheet r modal callsheet" role="dialog" aria-label="Զանգ վարորդին"><div class="grabber"></div>
+            <div class="big"><span class="ring">${i('phone-call')}</span><h2>Զանգ ${DV.first}ին</h2><p>Կզանգենք Eco Taxi-ի համարով։ Վարորդը ձեր համարը չի տեսնի, դուք՝ իրենը։</p>
+              <span class="ph-ph">${i('hash')}Ներքին համար՝ սխեման քննարկվում է</span></div>
+            <div class="btns"><button class="btn btn-brand">${i('phone')}Զանգել</button><button class="btn btn-quiet">Գրել հաղորդագրություն</button><button class="btn btn-quiet">${i('headset')}Զանգել օֆիս</button></div></section>`,
+        map: (s) => { const P = ROUTES.pickupToDrop.pts; const m = makeMap(s.querySelector('#map'), { fit: P, padTL: [40, 100], padBR: [40, 460], badge: { top: '110px', left: '16px' } }); drawRoute(m, P, { weight: 5 }) } },
+      { id: 'outage', group: 'Outage kit', label: 'Our server is down · order by phone', note: 'FEAT-11: two failed tries to reach the API and the sheet rises. The office number is in the build, so this works with our whole server down (only the phone network is needed)',
+        html: () => `<div class="map" id="map"></div>
+          <div class="banner warn" role="status" style="top:62px">${i('server-off')}<span class="bt"><span class="b1">Չենք կարողանում միանալ</span><span class="b2">Խնդիրը մեր կողմում է · փորձում ենք նորից</span></span></div>
+          <section class="outage" id="sheet"><div class="grabber"></div>
+            <div style="text-align:center"><div style="font:var(--t-title)">Պատվիրեք հեռախոսով</div><div style="font:var(--t-body);color:var(--ink-2);margin-top:4px">Դիսպետչերը կընդունի պատվերը անմիջապես</div></div>
+            <div class="num">${G.OFFICE}</div>
+            <button class="btn btn-brand">${i('phone')}Զանգել օֆիս</button><button class="btn btn-quiet">Կրկին փորձել</button></section>`,
+        map: (s) => R.map(s, { fit: R.bbox([40.1836, 44.5091], .006, .008) }) },
+      { id: 'account', group: 'Outage kit', label: 'Account → Help', note: 'The same office line, always one tap from Account, plus open cases (with their state) so a rider can find a lost-item case again',
+        html: () => pg(`${nav('Օգնություն')}<div class="bodyx"><div class="grp">${row('headset', 'Զանգել օֆիս', 'Eco Taxi · ' + G.OFFICE + ' · շուրջօրյա')}${row('message-square', 'Գրել մեզ', 'Պատասխան 24 ժամում')}</div>
+          <div class="lbl2">Իմ դիմումները</div><div class="grp">${row('briefcase', 'Դ-0142 · Սև պայուսակ', 'Գտնվեց · վերցրեք օֆիսից')}${row('banknote', 'Դ-0137 · Գինը սխալ է', 'Լուծված · 28 հոկտ.')}</div>
+          <div class="lbl2">Հաճախ տրվող հարցեր</div><div class="grp">${row('circle-help', 'Ինչպե՞ս ավելացնել կանգառ', '')}${row('circle-help', 'Ինչքա՞ն է սպասումը', '')}</div></div>`) },
+    ],
+  })
+</script>
+</body>
+</html>

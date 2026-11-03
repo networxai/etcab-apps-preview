@@ -49,6 +49,7 @@
         <nav class="tabsl" style="margin-top:0" aria-label="Կարգավորումների բաժիններ">
           <a href="settings.html" data-tab="dispatch"><i data-lucide="activity"></i>Դիսպետչեր</a>
           <a href="settings.html?tab=money" data-tab="money"><i data-lucide="wallet"></i>Գումար</a>
+          <a href="settings.html?tab=brand" data-tab="brand"><i data-lucide="palette"></i>Բրենդ</a>
         </nav>
         <div class="scroll-y grow"><div class="col" id="col"></div></div>
       </section>
@@ -80,7 +81,29 @@
       `Որ սակագինն է ընդունում նախնական պատվեր, որոնման ժամը և նշանակումը՝ <a href="tariffs.html?theme=${THEME}&t=city&sec=preorder" style="color:var(--brand-text)">Սակագներ › Նախնական պատվեր</a>`)}
     ${G('Ցածր գնահատական', [NEW('Ցածր է՝ 1-ից մինչև', LR.max, '★', 'այս ուղևորությունները հայտնվում են Հարցումներում'), NEW('Պատասխանել', LR.followUpH, 'ժամում', 'դիսպետչերը զանգում է ուղևորին')])}
     <div class="foot"><button class="btn primary">Պահել</button><button class="btn secondary">Վերականգնել լռելյայնը</button><span class="pill warn">Չպահված</span><span class="rev">Տարբերակ 14</span></div>`
-  if (TAB !== 'dispatch') window.drawMoneyTab(TAB)
+  /* 2026-11-02, live brand: the logo, the square mark and three colours, which the apps now read from the server (no
+     app update). ?state=edit: a colour changed and not saved yet; ?state=bad: a value that is not a colour. */
+  if (TAB === 'brand') {
+    const ST = new URLSearchParams(location.search).get('state') || ''
+    const pic = (l, hint, has, wide) => `<div class="set"><span class="l">${l}<small>${hint}</small></span><span class="v" style="gap:10px">${has ? `<span style="display:grid;place-items:center;height:40px;${wide ? 'width:150px' : 'width:40px'};border-radius:8px;background:var(--surface-alt);font:700 15px/1 var(--font);color:var(--brand-text)">${wide ? 'ECOTAXI' : 'E'}</span>` : ''}<button class="btn secondary s"><i data-lucide="upload"></i>${has ? 'Փոխել' : 'Վերբեռնել'}</button>${has ? '<button class="btn ghost s"><i data-lucide="trash-2"></i></button>' : ''}</span></div>`
+    const col = (l, hint, hex, edited, bad) => `<div class="set${edited ? ' new' : ''}"><span class="l">${edited ? `<b>${l}</b>` : l}<small>${hint}</small></span><span class="v"><span style="width:28px;height:28px;border-radius:8px;flex:none;background:${bad ? 'var(--surface-alt)' : hex};box-shadow:inset 0 0 0 1px var(--line-control)"></span><span class="input${bad ? ' err' : ''}" style="width:112px"><span class="val mono">${hex}</span></span></span></div>`
+    const brand = ST === 'edit' ? '#1f7a3a' : '#276608'
+    document.getElementById('col').innerHTML = `
+      ${G('Պատկերներ', [pic('Լոգո', 'Լայն՝ կոնսոլի գլխին և հավելվածների մուտքի էջին · PNG կամ SVG', true, true), pic('Նշան', 'Քառակուսի՝ փոքր տեղերում · PNG', true, false)],
+        'Հավելվածները վերցնում են հաջորդ բացելիս՝ առանց թարմացման · առանց պատկերի ցույց է տրվում հավելվածի իր լոգոն')}
+      ${G('Գույներ', [col('Հիմնական', 'Կոճակներ, ընտրված տարրեր', brand, ST === 'edit', false), col('Վառ', 'Նշումներ, քարտեզի երթուղի', ST === 'bad' ? 'կանաչ' : '#7cc90c', false, ST === 'bad'), col('Լրացուցիչ', 'Ընդգծումներ · կարելի է թողնել դատարկ', '#f2b705', false, false)],
+        'Տեքստի գույնը ընտրվում է ինքնաշխատ՝ ընթեռնելի լինելու համար, լուսավոր և մուգ թեմաներում')}
+      ${ST === 'bad' ? '<div style="padding:0 var(--inset) 10px"><div class="notice red"><i data-lucide="triangle-alert"></i><span>«Վառ»՝ գույնը գրեք #RRGGBB ձևով, օր. #7cc90c</span></div></div>' : ''}
+      <section class="grp"><h2>Ինչպես կերևա</h2>
+        <div style="display:flex;gap:16px;padding:6px var(--inset) 14px">
+          ${['light', 'dark'].map((m) => `<div style="width:220px;border-radius:22px;padding:14px;background:${m === 'dark' ? '#111' : '#f4f4f2'};box-shadow:inset 0 0 0 1px var(--line-soft);display:flex;flex-direction:column;gap:10px">
+            <span style="font:700 17px/1 var(--font);color:${m === 'dark' ? '#7cc90c' : brand}">ECOTAXI</span>
+            <span style="height:84px;border-radius:12px;background:${m === 'dark' ? '#1d1d1f' : '#fff'};display:grid;place-items:center;font:var(--c-small);color:${m === 'dark' ? '#aaa' : '#666'}">քարտեզ</span>
+            <span style="height:40px;border-radius:12px;background:${m === 'dark' ? '#7cc90c' : brand};color:${m === 'dark' ? '#0e0e0f' : '#fff'};display:grid;place-items:center;font:600 14px/1 var(--font)">Պատվիրել</span>
+            <span style="font:var(--c-small);color:${m === 'dark' ? '#aaa' : '#666'};text-align:center">${m === 'dark' ? 'Մուգ' : 'Լուսավոր'}</span></div>`).join('')}
+        </div></section>
+      <div class="foot"><button class="btn primary"${ST === 'edit' ? '' : ' disabled style="opacity:.5"'}>Պահել</button>${ST === 'edit' ? '<button class="btn secondary">Չեղարկել</button><span class="pill warn">Չպահված</span>' : ''}<span class="rev">Հեռախոսները կվերցնեն մի քանի րոպեում</span></div>`
+  } else if (TAB !== 'dispatch') window.drawMoneyTab(TAB)
   icons()
   /* The page opens on what this state is about: the pre-order reminder and the low-rating group (the real page is one
      scrolling column; the operator has scrolled to them). */

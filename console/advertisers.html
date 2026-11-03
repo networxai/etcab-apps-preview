@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advertisers</title>
+<link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="corporate.css">
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../kit.js"></script>
+<script src="console.js"></script>
+<script src="console-audit.js"></script>
+<style>
+  /* «Գովազդատուներ» (Ուղևորի հավելված) — DRAWN AHEAD: no advertiser entity in the API. The businesses behind the rider-home
+     ads that promotions.html?tab=ads lists (ECO.PROMOS + its two paused cards + the «Մոսկվա կինոթատրոն» draft): who they
+     are, who to call, the contract period, their ads and what the ads did. Master–detail like partners.html: the list with
+     a 420 docked card (356 at 1366), never a modal; add and edit happen in the card's place. Only the name is required —
+     a business signs before it has an e-mail or a contract number, and a required field nobody has is §9.8 #4.
+     Figures: impressions = the card scrolled into view on the rider home; taps = opened; «Պատվեր հասցեով» = a ride booked
+     from the card's «պատվեր այստեղ» (only ads whose tap books to an address). One period for the list (30 days); the card
+     shows the contract so far. An in-force contract carries no pill; only exceptions do (vehicles.html rule).
+     ?state= (none) Լյումեն selected · new · edit · invalid · empty · load · err */
+  .content { grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: minmax(0, 1fr); }
+  @media (max-width: 1400px) { .content { grid-template-columns: minmax(0, 1fr) 372px; } .hide-s { display: none; } }
+  .at td { height: 52px; }
+  .at tr.off td { color: var(--ink-faint); }
+  .two { display: flex; flex-direction: column; min-width: 0; }
+  .two > b { font: var(--c-strong); overflow: hidden; text-overflow: ellipsis; }
+  .two > span { font: var(--c-small); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; }
+  .two > .mono { font-size: 12px; }
+  .lg { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-alt); color: var(--ink-muted); box-shadow: inset 0 0 0 1px var(--line-soft); flex: none; overflow: hidden; }
+  .lg img { width: 100%; height: 100%; object-fit: cover; }
+  .lg.l { width: 44px; height: 44px; border-radius: 10px; }
+  .nmc { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .ct .pill { height: 20px; }
+  .ct .two > span:has(.pill) { overflow: visible; }
+  .dpx .hd { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px var(--inset) 0; flex: none; }
+  .dpx .hd h2 { font: var(--c-title); }
+  .dpx .hd .meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; font: var(--c-small); color: var(--ink-muted); }
+  .dpx .acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px var(--inset) 0; flex: none; }
+  .dpx .acts a.btn { text-decoration: none; }
+  .dpx .figs { margin: 12px var(--inset) 0; grid-template-columns: 1fr 1fr; }
+  .dpx .figs .kpi:nth-child(2) { border-right: 0; }
+  .dpx .figs .kpi:nth-child(-n+2) { border-bottom: 1px solid var(--line-soft); }
+  .kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 6px 12px; font: var(--c-body); margin-top: 8px; }
+  .kv dt { color: var(--ink-muted); white-space: nowrap; } .kv dd { min-width: 0; overflow-wrap: anywhere; }
+  .kv dd small { display: block; font: var(--c-small); color: var(--ink-faint); }
+  .kv dd a { color: var(--brand-text); text-decoration: none; font-weight: 500; }
+  .camp { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+  .camp:last-of-type { border-bottom: 0; }
+  .camp img, .camp .noimg { grid-row: 1 / span 2; width: 64px; height: 36px; border-radius: 6px; object-fit: cover; display: grid; place-items: center; background: var(--surface); color: var(--danger-c); box-shadow: inset 0 0 0 1px var(--line-soft); }
+  .camp b { font: var(--c-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .camp span.s { grid-column: 2 / 4; font: var(--c-small); color: var(--ink-muted); }
+  .camp .pill { height: 20px; }
+  .blk h3 a { color: var(--brand-text); text-decoration: none; font-weight: 500; }
+  /* Add / edit in the card's place (promotion-create's field card, two columns at 420). */
+  .form { padding: 12px var(--inset); display: flex; flex-direction: column; gap: 12px; }
+  .form h3 { font: var(--c-head); display: flex; align-items: center; gap: 8px; }
+  .form .fgrid { gap: 10px 12px; }
+  .form .input .val { white-space: nowrap; }
+  .hint.err { color: var(--danger-c); }
+  .foot2 { display: flex; align-items: center; gap: 6px; padding: 12px var(--inset); border-top: 1px solid var(--line-soft); flex: none; }
+  .foot2 .faint { font: var(--c-small); margin-right: auto; }
+  .caret { border-left: 1.5px solid var(--ink); margin-left: 1px; }
+  .sk { display: block; height: 12px; border-radius: 4px; background: var(--surface-3); animation: skp 1.4s ease-in-out infinite; }
+  @keyframes skp { 50% { opacity: .5; } } @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+  .blk.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 28px 16px; }
+  .blk.empty svg { width: 24px; height: 24px; color: var(--ink-faint); }
+  .blk.empty b { font: var(--c-head); } .blk.empty span { font: var(--c-small); color: var(--ink-muted); max-width: 420px; }
+  tr.draft td { background: var(--surface-alt); }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="main">
+    <header class="bar">
+      <span class="crumb">Ուղևորի հավելված <i data-lucide="chevron-right"></i></span><h1>Գովազդատուներ</h1><span class="crumb num" id="crumb"></span>
+      <div class="live"></div>
+    </header>
+    <div class="content">
+      <section class="card" aria-labelledby="t1">
+        <h2 id="t1" class="sr">Գովազդատուների ցանկ</h2>
+        <div id="tools"></div>
+        <div class="scroll-y grow" id="list" data-truncate></div>
+      </section>
+      <aside class="card dpx" aria-label="Գովազդատու" id="dp"></aside>
+    </div>
+  </div>
+</div>
+<script>
+  shell('bizpartners')
+  const ST = mockStates([['', 'Լրիվ'], ['new', 'Նոր գովազդատու'], ['edit', 'Խմբագրում'], ['invalid', 'Խմբագրում · սխալ դաշտ'], ['empty', 'Դատարկ'], ['load', 'Բեռնվում է'], ['err', 'Սխալ']])
+  const P = Object.fromEntries(ECO.PROMOS.map((p) => [p.id, p]))
+  const IMG = { flora: 'https://images.unsplash.com/photo-1487070183336-b863922373d4?w=700&h=340&q=80&auto=format&fit=crop', kino: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=700&h=340&q=80&auto=format&fit=crop' }
+  /* [id, name, legal, tin, person, phone, email, contract no, from, to, contract state, ads [[offer, img, on, tap]], impr 30d, taps 30d, rides 30d] */
+  const ADV = [
+    ['lumen', 'Լյումեն սրճարան', '«Լյումեն» ՍՊԸ', '02631178', 'Լիանա Սարգսյան', '091 40-18-22', 'hello@lumen.am', 'ԳՊ-2026/014', '01.07.2026', '31.10.2026', 'ending',
+      [[P.lumen.offer, P.lumen.img, true, 'dest']], 18420, 412, 37],
+    ['taron', 'Տարոն ռեստորան', '«Տարոն Գրուպ» ՍՊԸ', '02588410', 'Արտակ Մովսիսյան', '093 21-07-64', 'info@taron.am', 'ԳՊ-2026/017', '15.08.2026', '15.11.2026', 'on',
+      [[P.taron.offer, P.taron.img, true, 'dest']], 15060, 268, 22],
+    ['araks', 'Արաքս սպա', 'Ա/Ձ Անի Գալստյան', '57420031', 'Անի Գալստյան', '077 62-90-11', 'spa@araks.am', 'ԳՊ-2026/021', '01.10.2026', '30.11.2026', 'on',
+      [[P.araks.offer, P.araks.img, true, 'link']], 9880, 97, null],
+    ['gurman', 'Գուրման սուրճ', '«Գուրման» ՍՊԸ', '02670925', 'Վարդան Թովմասյան', '094 30-55-18', '', '', '01.10.2026', '31.12.2026', 'on',
+      [['Երկրորդ սուրճը՝ նվեր', null, false, null]], 0, 0, 0],
+    ['kino', 'Մոսկվա կինոթատրոն', '«Մոսկվա Սինեմա» ՓԲԸ', '02503377', 'Գոհար Ալեքսանյան', '010 52-12-04', 'ads@moscowcinema.am', 'ԳՊ-2026/023', '01.11.2026', '31.01.2027', 'soon',
+      [], 0, 0, 0],
+    ['flora', 'Ֆլորա ծաղկասրահ', '«Ֆլորա» ՍՊԸ', '02614409', 'Մարինե Հակոբյան', '098 15-33-70', 'flora.shop@mail.am', 'ԳՊ-2026/009', '01.09.2026', '30.09.2026', 'ended',
+      [['−10% ծաղկեփնջերին', IMG.flora, false, 'link']], 2140, 41, null],
+    ['zang', 'Զանգ գրախանութ', 'Ա/Ձ Արսեն Մարտիրոսյան', '48810275', 'Արսեն Մարտիրոսյան', '099 70-02-36', '', 'ԳՊ-2026/003', '01.04.2026', '30.06.2026', 'ended', [], 0, 0, 0],
+  ].map(([id, name, legal, tin, person, phone, email, no, from, to, cst, ads, imp, taps, rides]) => ({ id, name, legal, tin, person, phone, email, no, from, to, cst, ads, imp, taps, rides }))
+  const CST = { ending: ['warn', 'clock', 'մնաց 22 օր'], soon: ['', 'calendar-clock', '01.11-ից'], ended: ['', 'archive', 'Ավարտված'] }
+  const EMPTY = ST === 'empty', LOAD = ST === 'load', FORM = ['new', 'edit', 'invalid'].includes(ST)
+  const sel = ADV[0]
+  const pct = (t, i) => (i ? ECO.dec(t / i * 100) + ' %' : '—')
+  const cnt = (f) => ADV.filter(f).length
+  document.getElementById('crumb').textContent = EMPTY ? '0' : LOAD ? '' : `${ADV.length} · գործող ${cnt((a) => a.cst !== 'ended')}`
+  document.getElementById('tools').innerHTML = `<div class="filters">
+      <div class="input" style="width:300px;flex:none"><i data-lucide="search"></i><span class="val ph">Անուն, ՀՎՀՀ կամ հեռախոս</span><span class="kbd">/</span></div>
+      <span class="grow"></span>
+      <button class="btn primary s" aria-keyshortcuts="N" aria-expanded="${ST === 'new'}"><i data-lucide="plus"></i>Նոր գովազդատու <span class="kbd">N</span></button></div>
+    <div class="filters">
+      <div class="seg" role="radiogroup" aria-label="Պայմանագիր"><button class="on" role="radio" aria-checked="true">Բոլորը <span class="c num">${EMPTY ? 0 : ADV.length}</span></button><button role="radio" aria-checked="false">Գործող <span class="c num">${EMPTY ? 0 : cnt((a) => a.cst !== 'ended')}</span></button><button role="radio" aria-checked="false">Ավարտվող <span class="c num">${EMPTY ? 0 : cnt((a) => a.cst === 'ending')}</span></button><button role="radio" aria-checked="false">Ավարտված <span class="c num">${EMPTY ? 0 : cnt((a) => a.cst === 'ended')}</span></button></div>
+      <span class="grow"></span>
+      <div class="input" style="width:160px;flex:none" role="combobox" aria-label="Թվերի ժամանակահատված"><i data-lucide="calendar-range"></i><span class="val">Վերջին 30 օր</span><i data-lucide="chevrons-up-down"></i></div></div>`
+
+  const list = document.getElementById('list'), dp = document.getElementById('dp')
+  /* At <=1400 the contact column is not drawn at all (a hidden <col> still shares the fixed layout's width). */
+  const WIDE = innerWidth > 1400, nCol = WIDE ? 5 : 4
+  const head = `<table class="tbl at" aria-label="Գովազդատուներ"><colgroup><col>${WIDE ? '<col style="width:148px">' : ''}<col style="width:148px"><col style="width:96px"><col style="width:136px"></colgroup>
+    <thead><tr><th>Գովազդատու</th>${WIDE ? '<th>Կոնտակտ</th>' : ''}<th>Պայմանագիր</th><th>Գովազդներ</th><th class="m">Վերջին 30 օր</th></tr></thead><tbody>`
+  const logo = (a) => a.ads.find((x) => x[1]) ? `<span class="lg"><img src="${a.ads.find((x) => x[1])[1]}" alt=""></span>` : '<span class="lg"><i data-lucide="store"></i></span>'
+  const row = (a) => {
+    const on = a.ads.filter((x) => x[2]).length, c = CST[a.cst]
+    return `<tr class="${a.id === sel.id && !(ST === 'new') ? 'on' : ''}${a.cst === 'ended' ? ' off' : ''}">
+      <td><span class="nmc">${logo(a)}<span class="two"><b>${a.name}</b><span>${a.legal}</span></span></span></td>
+      ${WIDE ? `<td><span class="two"><b style="font-weight:400">${a.person.split(' ')[0]} ${a.person.split(' ')[1][0]}.</b><span class="mono">${a.phone}</span></span></td>` : ''}
+      <td class="ct"><span class="two"><span class="mono" style="color:var(--ink)">${a.from.slice(0, 5)}–${a.to.slice(0, 5)}</span>${c ? `<span><span class="pill ${c[0]}"><i data-lucide="${c[1]}"></i>${c[2]}</span></span>` : `<span class="mono">${a.to.slice(6)}</span>`}</span></td>
+      <td>${a.ads.length ? `<span class="two"><b style="font-weight:400">${on ? `${on} միացված` : '<span class="faint">անջատված</span>'}</b><span>${a.ads.length} ընդամենը</span></span>` : '<span class="faint">չկա</span>'}</td>
+      <td class="m">${a.imp ? `<span class="two" style="align-items:flex-end"><b class="mono" style="font-weight:400" title="Ցուցադրում">${ECO.num(a.imp)}</b><span>${a.taps} սեղմում · ${pct(a.taps, a.imp)}</span></span>` : '<span class="faint">—</span>'}</td></tr>`
+  }
+  const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`
+
+  if (LOAD) {
+    list.innerHTML = head.replace('<tbody>', '<tbody aria-busy="true">') + Array.from({ length: 7 }, () => `<tr><td><span class="nmc"><span class="lg"></span><i class="sk" style="width:140px"></i></span></td>${WIDE ? '<td><i class="sk" style="width:96px"></i></td>' : ''}<td><i class="sk" style="width:80px"></i></td><td><i class="sk" style="width:60px"></i></td><td><i class="sk" style="width:64px;margin-left:auto"></i></td></tr>`).join('') + '</tbody></table><p class="sr" role="status">Բեռնվում է</p>'
+    dp.innerHTML = `<div class="hd"><span class="lg l"></span><div><i class="sk" style="width:180px;height:18px"></i><i class="sk" style="width:120px;margin-top:8px"></i></div></div><div class="blk">${[0, 1, 2, 3].map(() => '<i class="sk" style="width:100%;margin:8px 0"></i>').join('')}</div>`
+  } else if (EMPTY) {
+    list.innerHTML = `<div class="blk empty"><i data-lucide="store"></i><b>Գովազդատու դեռ չկա</b><span>Գովազդատուն այն բիզնեսն է, որի քարտը ուղևորը տեսնում է գլխավոր էջում։ Ավելացրեք նրան, հետո՝ նրա գովազդը «Ակցիաներ → Գովազդներ»-ում։</span><button class="btn primary s" style="margin-top:8px"><i data-lucide="plus"></i>Նոր գովազդատու <span class="kbd">N</span></button></div>`
+    dp.innerHTML = `<div class="blk empty" style="margin:auto var(--inset)"><i data-lucide="mouse-pointer-click"></i><b>Ընտրեք գովազդատու</b><span>Կոնտակտը, պայմանագիրը և գովազդները՝ այստեղ</span></div>`
+  } else {
+    const draft = ST === 'new' ? `<tr class="draft on"><td colspan="${nCol}"><span class="nmc"><span class="lg"><i data-lucide="plus"></i></span><span class="two"><b>Արարատ Մոլ</b><span>Նոր · չպահված</span></span></span></td></tr>` : ''
+    list.innerHTML = (ST === 'err' ? `<div style="padding:10px var(--inset);border-bottom:1px solid var(--line-soft)"><div class="notice red" role="alert"><i data-lucide="circle-alert"></i><span class="grow"><b>Չհաջողվեց թարմացնել</b> · ցուցադրված է <span class="mono">14:20</span>-ի վիճակը</span><button class="btn secondary s"><i data-lucide="rotate-cw"></i>Կրկնել</button></div></div>` : '')
+      + head + draft + ADV.map(row).join('') + '</tbody></table>'
+      + `<p class="explain" style="padding:10px var(--inset)">Ցուցադրում՝ քարտը երևաց ուղևորի գլխավոր էջում, սեղմում՝ բացեց այն։ Գովազդները խմբագրվում են <a href="promotions.html?theme=${THEME}&tab=ads" style="color:var(--brand-text);text-decoration:none;font-weight:500">Ակցիաներ → Գովազդներ</a>-ում։</p>`
+
+    if (FORM) {
+      const NEW = ST === 'new', BAD = ST === 'invalid'
+      const a = NEW ? { name: 'Արարատ Մոլ', legal: '', tin: '', person: 'Սոնա Վարդանյան', phone: '', email: '', no: '', from: '', to: '' } : sel
+      const fld = (label, v, opts = {}) => `<div class="${opts.full ? 'full' : ''}"><label class="label">${label}${opts.req ? ' <span class="faint">· պարտադիր</span>' : ''}</label>
+        <div class="input${opts.focus ? ' focus' : ''}${opts.err ? ' err' : ''}" role="textbox" aria-label="${label}"${opts.err ? ' aria-invalid="true" aria-describedby="e1"' : ''}>${opts.icon ? `<i data-lucide="${opts.icon}"></i>` : ''}<span class="val${opts.mono ? ' mono' : ''}${v ? '' : ' ph'}">${v || opts.ph || ''}${opts.focus ? '<span class="caret"></span>' : ''}</span></div>
+        ${opts.err ? `<p class="hint err" id="e1">${opts.err}</p>` : opts.hint ? `<p class="hint">${opts.hint}</p>` : ''}</div>`
+      dp.innerHTML = `<div class="scroll-y grow"><div class="form" role="group" aria-labelledby="fh"><h3 id="fh"><i data-lucide="${NEW ? 'plus' : 'pencil'}"></i>${NEW ? 'Նոր գովազդատու' : 'Խմբագրել · ' + a.name}</h3>
+        <div class="fgrid" data-truncate>
+          ${fld('Անվանում', a.name, { full: 1, req: 1, focus: NEW, hint: 'Ինչպես կա գովազդի քարտում' })}
+          ${fld('Իրավաբանական անուն', a.legal, { ph: '«Անուն» ՍՊԸ' })}${fld('ՀՎՀՀ', a.tin, { mono: 1, ph: '8 թիվ' })}
+          ${fld('Կոնտակտ անձ', a.person)}${fld('Հեռախոս', BAD ? '091 40-18-2' : a.phone, { mono: 1, ph: '0XX XX-XX-XX', focus: BAD, err: BAD ? 'Հեռախոսը 9 թիվ է՝ 0XX XX-XX-XX' : '' })}
+          ${fld('Էլ. հասցե', a.email, { full: 1, ph: 'հաշվետվությունների համար' })}
+          ${fld('Պայմանագրի համար', a.no, { mono: 1, ph: 'օր. ԳՊ-2026/024' })}<div></div>
+          ${fld('Սկսած', a.from, { mono: 1, icon: 'calendar', ph: 'օօ.աա.տտտտ' })}${fld('Մինչև', ST === 'edit' ? '30.11.2026' : a.to, { mono: 1, icon: 'calendar', ph: 'օօ.աա.տտտտ', focus: ST === 'edit', hint: ST === 'edit' ? 'Եղել է՝ 31.10.2026' : '' })}
+          ${fld('Նշում', '', { full: 1, ph: 'օր. վճարում է ամսի 5-ին' })}
+        </div>
+        ${NEW ? '<p class="hint" style="margin-top:-4px">Գովազդը կավելացնեք պահելուց հետո՝ «Նոր գովազդ» կոճակով։</p>' : ST === 'edit' ? '<div class="notice neutral"><i data-lucide="info"></i><span>Պայմանագիրը երկարացնելիս գովազդը միացված է մնում մինչև նոր ամսաթիվը</span></div>' : ''}
+        </div></div>
+        <div class="foot2"><span class="faint">${NEW ? 'Միայն անվանումն է պարտադիր' : 'Esc՝ առանց պահելու'}</span><button class="btn ghost s">Չեղարկել</button><button class="btn primary s"${BAD ? ' aria-disabled="true" style="opacity:.55"' : ''}><i data-lucide="check"></i>${NEW ? 'Ավելացնել' : 'Պահել'} <span class="kbd">↵</span></button></div>`
+    } else {
+      const a = sel
+      dp.innerHTML = `<div class="hd"><span class="lg l"><img src="${a.ads[0][1]}" alt=""></span>
+          <div style="min-width:0"><h2>${a.name}</h2><div class="meta"><span>${a.legal}</span>·<span class="mono">ՀՎՀՀ ${a.tin}</span></div></div>
+          <button class="btn ghost icon s" aria-label="Փակել (Esc)"><i data-lucide="x"></i></button></div>
+        <div class="acts"><button class="btn secondary s"><i data-lucide="pencil"></i>Խմբագրել</button><a class="btn secondary s" href="promotions.html?theme=${THEME}&new=1"><i data-lucide="plus"></i>Նոր գովազդ</a><span class="grow"></span><button class="btn ghost s" aria-label="Ավարտել պայմանագիրը · ${a.name}"><i data-lucide="archive"></i>Ավարտել</button></div>
+        <div class="scroll-y grow" style="padding-bottom:12px">
+          <div class="figs"><div class="kpi"><span class="k">Ցուցադրում</span><span class="v mono">${ECO.num(54210)}</span><span class="s">01.07-ից</span></div>
+            <div class="kpi"><span class="k">Սեղմում</span><span class="v mono">${ECO.num(1186)}</span><span class="s">${pct(1186, 54210)}</span></div>
+            <div class="kpi"><span class="k">Պատվեր հասցեով</span><span class="v mono">104</span><span class="s">սեղմումից պատվեր</span></div>
+            <div class="kpi"><span class="k">Վերջին 30 օր</span><span class="v mono">${ECO.num(a.imp)}</span><span class="s">${a.taps} սեղմում</span></div></div>
+          <div class="blk"><h3><i data-lucide="file-signature"></i>Պայմանագիր<span class="end pill warn" style="height:20px"><i data-lucide="clock"></i>մնաց 22 օր</span></h3>${kv([
+            ['Համար', `<span class="mono">${a.no}</span>`], ['Ժամկետ', `<span class="mono">${a.from} – ${a.to}</span><small>ավարտին գովազդն անջատվում է ինքնաբերաբար</small>`],
+            ['Փաստաթուղթ', '<a href="#"><i data-lucide="file-text" style="width:14px;height:14px;vertical-align:-2px"></i> ԳՊ-2026-014.pdf</a>']])}</div>
+          <div class="blk"><h3><i data-lucide="contact"></i>Կոնտակտ</h3>${kv([['Անձ', a.person], ['Հեռախոս', `<span class="mono">${a.phone}</span>`], ['Էլ. հասցե', `<a href="#">${a.email}</a>`]])}</div>
+          <div class="blk" data-truncate><h3><i data-lucide="megaphone"></i>Գովազդներ<a class="end" href="promotions.html?theme=${THEME}&tab=ads">Ակցիաներում →</a></h3>
+            ${a.ads.map(([offer, img, on, tap]) => `<div class="camp"><img src="${img}" alt=""><b>${offer}</b><span class="pill ${on ? 'ok' : ''}"><i class="d"></i>${on ? 'Միացված' : 'Անջատված'}</span>
+              <span class="s">${tap === 'dest' ? `պատվեր՝ ${P.lumen.addr}` : 'բացում է կայքը'} · հերթ <span class="mono">10</span> · մինչև ${P.lumen.until}</span></div>`).join('')}</div>
+        </div>`
+    }
+  }
+  icons()
+  document.documentElement.dataset.mapReady = 'none'
+</script>
+</body>
+</html>

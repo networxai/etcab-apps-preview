@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared trip · live</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="rider.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="mapgl.local.js"></script>
+<script src="kit.js"></script>
+<script src="routes.js"></script>
+<script src="rider.js"></script>
+<script src="2026-11-04-gallery.js"></script>
+<style>
+  /* FEAT-3 · the live trip-share page (HOLE-14). Successor of trip-share.html (2026-10-12): same look, now with stops,
+     the car's colour, every non-happy state, and the PBX rule: NO phone number of the rider or the driver appears, ever.
+     The only number on the page is the company's public office line. A mobile web page, no app, no login. In the real
+     page the theme follows prefers-color-scheme (a public page has no toggle; the console rule does not apply here). */
+  .screen.web { background: var(--surface); }
+  .url { height: 54px; padding: 10px 12px 6px; background: var(--surface-2); display: flex; align-items: flex-end; }
+  .url span { flex: 1; height: 36px; border-radius: 12px; background: var(--surface); display: flex; align-items: center; justify-content: center; gap: 6px; font: var(--t-secondary); color: var(--ink-2); }
+  .url svg { width: 14px; height: 14px; }
+  .wrap { position: absolute; top: 54px; left: 0; right: 0; bottom: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--surface); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); height: 52px; padding: 0 var(--margin); flex: none; }
+  .top img { height: 20px; width: auto; display: block; }
+  .live { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-pill); background: var(--surface-2); font: var(--t-caption); color: var(--ink); white-space: nowrap; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-dot); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok-dot) 22%, transparent); }
+  .live.off i { background: var(--ink-3); box-shadow: none; }
+  .live.stale i { background: var(--warn); box-shadow: none; border-radius: 2px; }
+  .mapbox { position: relative; height: 300px; flex: none; overflow: hidden; }
+  .mapbox #map::after { display: none; }
+  .body { padding: var(--s4) var(--margin) var(--s6); display: flex; flex-direction: column; gap: var(--s4); overflow: hidden; }
+  .who { font: var(--t-headline); color: var(--ink-2); }
+  .eta { display: flex; align-items: baseline; gap: var(--s2); }
+  .eta b { font: var(--t-hero); color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.4px; }
+  .eta span { font: var(--t-body); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .car { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--surface-2); }
+  .car .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .car .n1 { font: var(--t-body-strong); color: var(--ink); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .car .sw { width: 14px; height: 14px; border-radius: 50%; background: #F4F4F2; box-shadow: inset 0 0 0 1.5px var(--ink-3); flex: none; } /* swatch: the car's real colour (white) — a physical fact, so a literal */
+  .car .n2 { font: var(--t-secondary); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .car .n1 { overflow: hidden; }
+  .jr { position: relative; }
+  .jr::before { content: ''; position: absolute; left: 11px; top: 14px; bottom: 14px; width: 2px; background: var(--surface-3); }
+  .jr-i { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; min-height: 34px; }
+  .jr-i .mk { width: 24px; height: 24px; display: grid; place-items: center; }
+  .jr-i .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 3px var(--surface); font: 600 12px/1 var(--font); color: var(--ink); }
+  .jr-i.done .n { color: var(--ink-3); box-shadow: inset 0 0 0 2px var(--ink-3), 0 0 0 3px var(--surface); }
+  .jr-i.next .n { background: var(--ink); color: var(--surface); }
+  .jr-i .a2 { width: 12px; height: 12px; border-radius: 50%; background: var(--ink-3); box-shadow: 0 0 0 3px var(--surface); }
+  .jr-i .b2 { width: 12px; height: 12px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 3px var(--surface); }
+  .jr-i .t { font: var(--t-body); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .jr-i.done .t { color: var(--ink-2); }
+  .jr-i.next .t { font: var(--t-body-strong); }
+  .jr-i .tm { font: var(--t-secondary-strong); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .fine { display: flex; gap: var(--s2); align-items: flex-start; font: var(--t-secondary); color: var(--ink-2); }
+  .fine svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+  .help { display: flex; gap: var(--s2); }
+  .help a { flex: 1; height: 48px; border-radius: var(--r-control); display: flex; align-items: center; justify-content: center; gap: var(--s2); font: var(--t-body-strong); text-decoration: none; color: var(--ink); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+  .help a.sos { color: var(--danger); }
+  .help a svg { width: 18px; height: 18px; }
+  .banner2 { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--warn-soft); font: var(--t-secondary); color: var(--ink); }
+  .banner2 svg { width: 20px; height: 20px; color: var(--warn); flex: none; }
+  .banner2 b { display: block; font: var(--t-body-strong); }
+  .mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: var(--s3); padding: 0 var(--s6) 80px; }
+  .mid .badge { width: 64px; height: 64px; border-radius: 50%; background: var(--surface-2); color: var(--ink); display: grid; place-items: center; }
+  .mid .badge svg { width: 28px; height: 28px; }
+  .mid h1 { font: var(--t-title); color: var(--ink); }
+  .mid p { font: var(--t-body); color: var(--ink-2); }
+  a.getapp { align-self: center; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s3); font: var(--t-secondary-strong); color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+  .np { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--ink); font: 700 13px/1 var(--font); box-shadow: inset 0 0 0 2.5px var(--approach), 0 0 0 3px var(--surface), 0 2px 6px rgb(0 0 0 / .3); }
+  .np.done { color: var(--ink-3); box-shadow: inset 0 0 0 2.5px var(--ink-3), 0 0 0 3px var(--surface); }
+  .sk2 { border-radius: 8px; background: var(--surface-2); }
+</style>
+</head>
+<body>
+<script>
+  const i = G.i, RD = ECO.RIDE, DV = RD.driver
+  const url = `<div class="url"><span>${i('lock')}eco-taxi.am/t/7KQ2-M9XA</span></div>`
+  const head = (kind) => `<header class="top"><img src="assets/eco/logo-wide.png" alt="Eco Taxi" width="112" height="20">${kind === 'live' ? '<span class="live"><i></i>Ուղիղ</span>' : kind === 'stale' ? '<span class="live stale"><i></i>Թարմացվել է 1 ր առաջ</span>' : kind === 'off' ? '<span class="live off"><i></i>Ավարտված</span>' : ''}</header>`
+  const rail = (o = {}) => `<div class="jr" role="list" aria-label="Երթուղի">
+      <div class="jr-i done" role="listitem"><span class="mk"><span class="a2"></span></span><span class="t">${RD.pickup}</span><span class="tm">9:45</span></div>
+      <div class="jr-i done" role="listitem"><span class="mk"><span class="n">✓</span></span><span class="t">Սայաթ-Նովա 19</span><span class="tm">9:49</span></div>
+      <div class="jr-i ${o.ended ? 'done' : 'next'}" role="listitem"><span class="mk"><span class="n">${o.ended ? '✓' : 2}</span></span><span class="t">Բաղրամյան 24</span><span class="tm">${o.ended ? '9:57' : '≈9:56'}</span></div>
+      <div class="jr-i${o.ended ? ' done' : ''}" role="listitem"><span class="mk"><span class="b2"></span></span><span class="t">${RD.drop}</span><span class="tm">${o.ended ? '10:05' : '≈10:04'}</span></div></div>`
+  const car = `<div class="car"><span class="nm"><span class="n1"><span class="sw" aria-hidden="true"></span>Սպիտակ · VW ID.3</span><span class="n2">Վարորդ՝ ${DV.first} · Eco City</span></span>${R.plate(DV.plate)}</div>`
+  /* The office line: the company's public number, never a person's. 112 is the emergency number, said plainly. */
+  const help = `<div class="help"><a href="tel:${G.OFFICE.replace(/\D/g, '')}">${i('headset')}Զանգել Eco Taxi</a><a class="sos" href="tel:112">${i('siren')}112</a></div>`
+  const fine = (ic, t) => `<div class="fine">${i(ic)}<span>${t}</span></div>`
+  const liveMap = (f, done, stale) => (s) => {
+    const P = ROUTES.pickupToDrop.pts, k = Math.round(f * (P.length - 1))
+    const m = makeMap(s.querySelector('#map'), { fit: P.slice(Math.max(0, k - 6)), padTL: [36, 36], padBR: [36, 48], badge: { top: '12px', left: '12px' } })
+    drawRoute(m, P.slice(k), { weight: 5 })
+    ;[.3, .62].forEach((x, n) => htmlMarker(m, G.at(x), `<div class="np ${n < done ? 'done' : ''}">${n < done ? '✓' : n + 1}</div>`, [26, 26]))
+    htmlMarker(m, P[P.length - 1], '<div class="pin-b"></div>', [18, 18])
+    htmlMarker(m, P[k], `<div style="opacity:${stale ? .45 : 1}">${carTop(G.brg(P[k], P[k + 1] || P[k]))}</div>`, [18, 34])
+  }
+  const page = (h) => `${url}<div class="wrap">${h}</div>`
+
+  G.page({
+    title: 'Trip share · public live page (FEAT-3)',
+    web: true,
+    sub: 'What the person the rider shared the trip with opens in any phone browser: the car moving, plate, colour, ETA, stops. No phone numbers. Expires when the ride ends',
+    spec: `<h3>Ինչ է ցույց տալիս և ինչ՝ ոչ</h3><ul>
+      <li>Ցույց է տալիս՝ մեքենայի դիրքը (ամեն 5 վրկ), պետհամարը, գույնը և մոդելը, վարորդի <b>անունը</b>, ETA-ն, կանգառները և նպատակակետը։</li>
+      <li>Երբեք՝ ուղևորի կամ վարորդի հեռախոսահամար, ուղևորի ազգանուն, վճարման եղանակ կամ գին։ Միակ համարը ընկերության հրապարակային համարն է («Զանգել Eco Taxi»), իսկ 112-ը՝ արտակարգ դեպքի համար։</li>
+      <li>Հղումը՝ անկանխատեսելի token (<code>/t/7KQ2-M9XA</code>), մեկ ուղևորության համար։ Ավարտից հետո դիրքը այլևս չի ցուցադրվում. 24 ժ անց հղումը ցույց է տալիս «Հղումն այլևս չի գործում»։ Ուղևորը կարող է անջատել այն հավելվածից ցանկացած պահի։</li>
+      <li><code>noindex</code>, առանց cookie-ի, առանց մուտքի։</li></ul>
+      <h3>Վիճակներ</h3><ul><li>Բեռնում՝ skeleton (ոչ spinner)։ Կապը կորել է՝ մեքենան մոխրագույն վերջին դիրքում, պիտակ «Թարմացվել է 1 ր առաջ» (դեղին քառակուսի + բառ)։ Ավարտված՝ ամփոփում առանց դիրքի։ Սխալ կամ ժամկետանց հղում՝ մեկ նախադասություն։</li></ul>
+      <h3>Թեմա</h3><ul><li>Հանրային էջը հետևում է հեռախոսի <code>prefers-color-scheme</code>-ին. անջատիչ չկա։</li></ul>`,
+    states: [
+      { id: 'live', group: 'Live', label: 'Live · on the way to stop 2', note: 'The car, the route ahead, numbered stops; the next stop bold with its ETA; the car identified by colour, model and plate',
+        html: () => page(`${head('live')}<div class="mapbox"><div id="map" aria-label="Մեքենան քարտեզին"></div></div><div class="body">
+          <div><div class="who">Աննան ուղևորվում է</div><div class="eta"><b>10:04</b><span>ժամանում՝ 13 րոպեից</span></div></div>
+          ${rail()}${car}${help}${fine('link-2-off', 'Հղումն անջատվում է ուղևորության ավարտին')}</div>`), map: liveMap(.42, 1) },
+      { id: 'stale', group: 'Live', label: 'Connection lost', note: 'No fresh position for 60 s (the driver\'s phone, or the viewer\'s network). The car is faded at its last fix, the ETA hedged with ≈, a calm amber line — never a blank map',
+        html: () => page(`${head('stale')}<div class="mapbox"><div id="map"></div></div><div class="body">
+          <div class="banner2" role="status">${i('wifi-off')}<span><b>Մեքենայի դիրքը չի թարմանում</b>Ցույց ենք տալիս վերջին հայտնի դիրքը · փորձում ենք նորից</span></div>
+          <div><div class="who">Աննան ուղևորվում է</div><div class="eta"><b>≈10:04</b><span>ժամանում</span></div></div>${car}${help}</div>`), map: liveMap(.42, 1, true) },
+      { id: 'loading', group: 'Live', label: 'Loading', note: 'Skeleton blocks in the real layout; the logo is there at once so the page reads as Eco Taxi before the data',
+        html: () => page(`${head('')}<div class="mapbox sk2" aria-busy="true" aria-label="Բեռնում ենք"></div><div class="body">
+          <span class="sk" style="width:140px;height:18px"></span><span class="sk" style="width:200px;height:40px"></span><span class="sk" style="width:100%;height:120px;border-radius:12px"></span><span class="sk" style="width:100%;height:64px;border-radius:12px"></span></div>`) },
+      { id: 'ended', group: 'After', label: 'Ended', note: 'The ride is over: no position, no map — the arrival time and the route with its stop times. Shown for 24 h, then «expired»',
+        html: () => page(`${head('off')}<div class="mid" style="flex:none;padding:var(--s8) var(--s6) var(--s4)"><span class="badge">${i('flag')}</span><h1>Ուղևորությունն ավարտված է</h1><p>Աննան տեղ հասավ 10:05-ին</p></div>
+          <div class="body">${rail({ ended: 1 })}${fine('eye-off', 'Մեքենայի դիրքն այլևս չի ցուցադրվում')}<a class="getapp" href="#">Պատվիրել Eco Taxi</a></div>`) },
+      { id: 'cancelled', group: 'After', label: 'Ride cancelled', note: 'The ride was cancelled before it ended. One neutral sentence; no reason (that is the rider\'s business)',
+        html: () => page(`${head('off')}<div class="mid"><span class="badge">${i('circle-slash')}</span><h1>Ուղևորությունը չեղարկվեց</h1><p>Այս հղումով այլևս տեղեկություն չկա</p></div>`) },
+      { id: 'expired', group: 'After', label: 'Expired or wrong link', note: 'Over 24 h, or a mistyped token. Deliberately one message for both, so tokens cannot be probed',
+        html: () => page(`${head('')}<div class="mid"><span class="badge">${i('link-2-off')}</span><h1>Հղումն այլևս չի գործում</h1><p>Հնարավոր է՝ ուղևորությունը վաղուց է ավարտվել, կամ հղումը սխալ է պատճենվել</p><a class="getapp" href="#">Պատվիրել Eco Taxi</a></div>`) },
+    ],
+  })
+</script>
+</body>
+</html>

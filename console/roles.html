@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roles</title>
+<link rel="stylesheet" href="console.css">
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../kit.js"></script>
+<script src="console.js"></script>
+<script src="console-audit.js"></script>
+<style>
+  /* Console RBAC (docs/superpowers/specs/2026-10-30-console-rbac-design.md, catalogue 2026-10-31-rbac-permission-catalogue.md).
+     Master–detail like Drivers, but the record is the wide side: the roles are few, a role's permissions are many.
+     Left: the fleet's roles (name, how many operators hold it, the built-in mark). Right: the selected role — its name,
+     «shown to drivers as», and its permissions by area: the area's View, then each named action. Ticking an action ticks
+     the area's View (a change implies the view). A permission the editor does not hold cannot be ticked (lock, said in
+     words). Nothing is saved until Save, and «what changes» is said beside it first. Admin is built in: everything, always,
+     read-only. Delete is two presses and refused, in amber, while anybody holds the role. No modals. */
+  .content { grid-template-columns: 340px minmax(0, 1fr); }
+  .rl td { height: 52px; line-height: 1.25; cursor: pointer; }
+  .rl td b { font: var(--c-row); font-weight: 500; display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; }
+  .rl td b svg { width: 14px; height: 14px; color: var(--brand-text); flex: none; }
+  .rl td .sub2 { font: var(--c-small); color: var(--ink-faint); display: block; overflow: hidden; text-overflow: ellipsis; }
+  .rl td.n { text-align: right; color: var(--ink-muted); }
+  .rl tr.new td { background: var(--surface-alt); height: 56px; cursor: default; }
+  .ed { display: flex; flex-direction: column; min-height: 0; }
+  .ed-top { display: flex; align-items: center; gap: 16px; padding: 10px var(--inset); border-bottom: 1px solid var(--line-soft); flex: none; flex-wrap: wrap; }
+  .ed-top .lbl { font: var(--c-label); color: var(--ink-muted); }
+  .ed-top .desc { flex: 1 1 280px; min-width: 0; }
+  .ed-top .desc .input { width: 100%; }
+  .ed-notes { display: flex; flex-direction: column; gap: 6px; padding: 10px var(--inset) 0; flex: none; }
+  .areas { padding: 4px 0 8px; }
+  .ar { display: grid; grid-template-columns: 220px 104px minmax(0, 1fr); align-items: start; gap: 12px; padding: 10px var(--inset); border-bottom: 1px solid var(--line-soft); }
+  .ar:last-child { border-bottom: 0; }
+  .ar .an { font: var(--c-strong); color: var(--ink); padding-top: 3px; }
+  .ar .an span { display: block; font: var(--c-small); color: var(--ink-faint); font-weight: 400; margin-top: 2px; }
+  .ar .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; padding-top: 3px; }
+  .ar .acts .check { white-space: normal; align-items: flex-start; }
+  .ar .acts .check i.b { margin-top: 2px; }
+  .ar .vw { padding-top: 3px; }
+  .ar.changed { background: var(--surface-alt); }
+  .check { cursor: pointer; }
+  .check.lock { color: var(--ink-faint); cursor: not-allowed; }
+  .check.lock i.b { background: var(--surface-alt); }
+  .check.lock.on i.b { background: var(--brand-fill); opacity: .45; }
+  .check.lock svg { width: 14px; height: 14px; color: var(--ink-faint); }
+  .check.ro { cursor: default; }
+  .check.add i.b { box-shadow: inset 0 0 0 2px var(--brand-vivid); }
+  .check.rem { color: var(--ink-faint); text-decoration: line-through; }
+  .colh { display: grid; grid-template-columns: 220px 104px minmax(0, 1fr); gap: 12px; padding: 0 var(--inset); height: var(--h-thead); align-items: center; border-bottom: 1px solid var(--line-soft); font: var(--c-label); color: var(--ink-faint); flex: none; }
+  .ft { display: flex; align-items: center; gap: 8px; padding: 10px var(--inset); border-top: 1px solid var(--line-soft); flex: none; }
+  .ft .notice { flex: 1; min-width: 0; }
+  .ft .diff b { font-weight: 600; color: var(--ink); }
+  .newrow { display: flex; flex-direction: column; gap: 6px; }
+  .newrow .input { width: 100%; }
+  .newrow .r { display: flex; gap: 6px; }
+  .ahead { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-tag); background: var(--info-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--info); font: 500 12px/16px var(--font); }
+  @media (max-width: 1400px) { .content { grid-template-columns: 300px minmax(0, 1fr); } .ar, .colh { grid-template-columns: 180px 96px minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="main">
+    <header class="bar">
+      <span class="crumb">Կառավարում <i data-lucide="chevron-right"></i></span><h1>Դերեր</h1><span class="crumb num" id="count"></span>
+      <div class="live"></div>
+    </header>
+    <div class="content">
+      <section class="card" aria-label="Դերեր" id="list"></section>
+      <section class="card ed" aria-labelledby="k-role" id="editor"></section>
+    </div>
+  </div>
+</div>
+<script>
+  /* ?state= (none) «Գիշերային դիսպետչեր» selected, clean · diff (two ticks changed: what changes, Save) · admin (the built-in
+     Admin: everything, read-only) · locked (signed in as a people manager: what they do not hold cannot be ticked) · own (your
+     own role: read-only, said why) · new (the new-role row in the list, an empty grid) · delete (Delete armed on an unused role) ·
+     inuse (Delete refused: operators hold it) · conflict (somebody saved first: the blue sentence, Reload) */
+  const q = new URLSearchParams(location.search)
+  const st = q.get('state') || ''
+  shell('roles')
+
+  /* The catalogue (packages/shared/src/schemas/permissions.ts), Armenian labels, in its order and by area. */
+  const AREAS = [
+    ['rides', 'Դիսպետչերական և պատվերներ', 'Դիսպետչերական, հերթ, քարտեզ', [['create', 'Նոր պատվեր'], ['edit', 'Պատվերի խմբագրում'], ['assign', 'Վարորդ նշանակել, նորից որոնել'], ['cancel', 'Չեղարկել, չներկայացում'], ['problems', 'Խնդիրների լուծում'], ['forceRelease', 'Ուրիշի վերցրածի ազատում'], ['cash', 'Կանխիկի գրանցում'], ['history', 'Պատվերների պատմություն'], ['export', 'Պատմության ներբեռնում']]],
+    ['preorders', 'Նախապատվերներ', 'Նախապատվերներ, տրանսֆերներ', [['manage', 'Ստեղծում և փոփոխում']]],
+    ['customers', 'Ուղևորներ', 'Ուղևորներ', [['edit', 'Խմբագրում, նշումներ'], ['blacklist', 'Սև ցուցակ'], ['unblacklist', 'Սև ցուցակից հանել']]],
+    ['companies', 'Ընկերություններ', 'Ընկերություններ', [['manage', 'Ստեղծում, պայմանագիր'], ['employees', 'Աշխատակիցներ'], ['statements', 'Քաղվածքներ և ներբեռնումներ']]],
+    ['invoices', 'Հաշիվներ', 'Հաշիվներ', [['payments', 'Հաշվի վճարում'], ['manage', 'Ձևավորում, չեղարկում']]],
+    ['drivers', 'Վարորդներ', 'Վարորդներ', [['create', 'Ավելացում'], ['edit', 'Խմբագրում, հերթափոխի ավարտ'], ['documents', 'Փաստաթղթեր'], ['compliance', 'Ժամկետանց փաստաթղթերի ցուցակ'], ['disable', 'Անջատում, միացում'], ['payouts', 'Վճարումներ վարորդին'], ['loginCode', 'Մուտքի կոդ'], ['plan', 'Վճարային պլան'], ['money', 'Հաշվեկշիռ, քաղվածք, վճարում'], ['delete', 'Հեռացում']]],
+    ['partners', 'Գործընկերներ', 'Գործընկերներ', [['approve', 'Մեքենաների հաստատում'], ['terms', 'Պայմանների հրապարակում']]],
+    ['vehicles', 'Մեքենաներ', 'Մեքենաներ', [['manage', 'Ավելացում, մոդելներ']]],
+    ['pricing', 'Սակագներ և գոտիներ', 'Սակագներ, գոտիներ', [['manage', 'Փոփոխում']]],
+    ['marketing', 'Ուղևորի հավելված', 'Ակցիաներ, գովազդատուներ, պրոմոկոդեր', [['manage', 'Փոփոխում']]],
+    ['texts', 'Հավելվածների տեքստեր', 'Տեքստեր', [['edit', 'Խմբագրում']]],
+    ['notices', 'Ծանուցումներ վարորդներին', 'Ծանուցումներ', [['send', 'Ուղարկում']]],
+    ['reports', 'Հաշվետվություններ', 'Հաշվետվություններ', [['export', 'Ներբեռնում']]],
+    ['releases', 'Թողարկումներ', 'Թողարկումներ', [['publish', 'Հրապարակում'], ['rollout', 'Տոկոս, դադար'], ['critical', 'Կրիտիկական'], ['rollback', 'Վերադարձ'], ['minVersion', 'Խանութի տարբերակ'], ['maintenance', 'Սպասարկում']]],
+    ['settings', 'Կարգավորումներ', 'Կարգավորումներ', [['manage', 'Փոփոխում']]],
+    ['integrations', 'Ինտեգրումներ', null, [['manage', 'Քարտեզ, SMS, վճարումների բանալիներ']]],
+    ['operators', 'Օպերատորներ', 'Օպերատորներ', [['manage', 'Կառավարում']]],
+    ['roles', 'Դերեր', 'Դերեր', [['manage', 'Կառավարում']]],
+    ['audit', 'Մատյան', 'Մատյան', []],
+  ]
+  const DISPATCHER = ['rides.view', 'rides.create', 'rides.edit', 'rides.assign', 'rides.cancel', 'rides.problems', 'rides.cash', 'rides.history', 'rides.export', 'preorders.view', 'preorders.manage', 'customers.view', 'customers.edit', 'customers.blacklist', 'companies.view', 'companies.employees', 'companies.statements', 'invoices.view', 'invoices.payments', 'drivers.view', 'drivers.create', 'drivers.edit', 'drivers.documents', 'drivers.money', 'partners.view', 'vehicles.view', 'pricing.view', 'marketing.view', 'texts.view', 'notices.view', 'notices.send', 'settings.view']
+  const NIGHT = ['rides.view', 'rides.create', 'rides.edit', 'rides.assign', 'rides.problems', 'rides.cash', 'rides.history', 'preorders.view', 'customers.view', 'customers.edit', 'drivers.view', 'drivers.edit', 'notices.view', 'notices.send']
+  const ALL = AREAS.flatMap(([a, , view, acts]) => [...(view ? [`${a}.view`] : []), ...acts.map(([k]) => `${a}.${k}`)])
+  const ROLES = [
+    { id: 'admin', name: 'Ադմին', desc: 'Ամեն ինչ, միշտ', ops: 1, builtIn: true, perms: ALL, shown: 'office' },
+    { id: 'disp', name: 'Դիսպետչեր', desc: 'Հերթը, պատվերները, վարորդները', ops: 3, perms: DISPATCHER, shown: 'dispatcher' },
+    { id: 'night', name: 'Գիշերային դիսպետչեր', desc: 'Հերթը գիշերը՝ առանց չեղարկման', ops: 2, perms: NIGHT, shown: 'dispatcher' },
+    { id: 'acc', name: 'Հաշվապահ', desc: 'Ընկերություններ, հաշիվներ, վարորդների գումար', ops: 1, perms: ['rides.view', 'rides.history', 'rides.export', 'customers.view', 'companies.view', 'companies.statements', 'invoices.view', 'invoices.payments', 'invoices.manage', 'drivers.view', 'drivers.money', 'partners.view', 'reports.view', 'reports.export'], shown: 'office' },
+    { id: 'view', name: 'Դիտորդ', desc: 'Ամեն ինչ՝ միայն կարդալու', ops: 0, perms: ALL.filter((p) => p.endsWith('.view')), shown: 'office' },
+  ]
+  /* The people manager of ?state=locked: may manage roles and operators, may view rides — nothing else. */
+  const MANAGER = ['roles.view', 'roles.manage', 'operators.view', 'operators.manage', 'rides.view', 'rides.assign', 'drivers.view']
+  const sel = st === 'admin' ? 'admin' : st === 'delete' ? 'view' : st === 'inuse' ? 'disp' : st === 'new' ? null : st === 'own' ? 'disp' : 'night'
+  const role = ROLES.find((r) => r.id === sel)
+  const held = st === 'locked' ? new Set(MANAGER) : new Set(ALL)
+  const readOnly = st === 'admin' || st === 'own'
+  const ADDED = st === 'diff' ? ['rides.cancel', 'rides.export'] : []
+  const REMOVED = st === 'diff' ? ['drivers.edit'] : []
+  const label = Object.fromEntries(AREAS.flatMap(([a, , view, acts]) => [...(view ? [[`${a}.view`, view]] : []), ...acts.map(([k, l]) => [`${a}.${k}`, l])]))
+
+  document.getElementById('count').textContent = ROLES.length
+
+  /* ── The list ── */
+  const listRow = (r) => `<tr class="${r.id === sel ? 'on' : ''}" aria-selected="${r.id === sel}">
+      <td><b>${r.name}${r.builtIn ? '<i data-lucide="shield-check" aria-label="Ներկառուցված" title="Ներկառուցված"></i>' : ''}</b><span class="sub2">${r.desc}</span></td>
+      <td class="n num" style="width:64px" title="Օպերատորներ"><span class="row-flex" style="gap:4px;justify-content:flex-end"><i data-lucide="user" style="width:14px;height:14px"></i>${r.ops}</span></td></tr>`
+  const newRow = st === 'new' ? `<tr class="new"><td colspan="2"><div class="newrow">
+      <div class="input focus" role="textbox" aria-label="Դերի անունը"><span class="val">Շաբաթ-կիրակի</span></div>
+      <div class="r"><button class="btn primary s"><i data-lucide="check"></i>Ստեղծել <span class="kbd">↵</span></button><button class="btn ghost s">Չեղարկել</button>
+      <span class="faint" style="font:var(--c-small);align-self:center">Թույլտվությունները՝ աջում</span></div></div></td></tr>` : ''
+  document.getElementById('list').innerHTML = `
+    <div class="card-h"><h2>Ֆլոտի դերերը</h2><div class="end"><button class="btn secondary s" aria-expanded="${st === 'new'}" aria-keyshortcuts="N"><i data-lucide="plus"></i>Նոր դեր <span class="kbd">N</span></button></div></div>
+    <div class="scroll-y grow"><table class="tbl rl" aria-label="Դերեր"><tbody>${newRow}${ROLES.map(listRow).join('')}</tbody></table></div>
+    <div class="ft"><div class="notice neutral"><i data-lucide="info"></i><span>Դեր տալը՝ <a href="operators.html?theme=${THEME}" style="color:var(--brand-text)">Օպերատորներ</a> էջում</span></div></div>`
+
+  /* ── The editor ── */
+  const perms = new Set([...(role ? role.perms : []), ...ADDED].filter((p) => !REMOVED.includes(p)))
+  const box = (p, text) => {
+    const on = perms.has(p), lock = !held.has(p) && !readOnly, add = ADDED.includes(p), rem = REMOVED.includes(p)
+    const cls = ['check', on ? 'on' : '', lock ? 'lock' : '', readOnly ? 'ro' : '', add ? 'add' : '', rem ? 'rem' : ''].join(' ')
+    const why = lock ? ' title="Դուք այս թույլտվությունը չունեք · տալ չի լինի"' : ''
+    return `<span class="${cls}" role="checkbox" aria-checked="${on}" aria-disabled="${lock || readOnly}"${why}><i class="b"></i>${text}${lock ? '<i data-lucide="lock"></i>' : ''}</span>`
+  }
+  const areaRow = ([a, name, view, acts]) => {
+    const changed = [...ADDED, ...REMOVED].some((p) => p.startsWith(`${a}.`))
+    const n = (view ? [`${a}.view`] : []).concat(acts.map(([k]) => `${a}.${k}`)).filter((p) => perms.has(p)).length
+    const of = (view ? 1 : 0) + acts.length
+    return `<div class="ar${changed ? ' changed' : ''}"><span class="an">${name}<span class="num">${n} / ${of}</span></span>
+      <span class="vw">${view ? box(`${a}.view`, 'Դիտել') : ''}</span>
+      <span class="acts">${acts.map(([k, l]) => box(`${a}.${k}`, l)).join('')}</span></div>`
+  }
+  const deleteBtn = !role || role.builtIn ? '' : st === 'delete'
+    ? '<button class="btn armed s"><i data-lucide="trash-2"></i>Ջնջե՞լ «Դիտորդ»</button>'
+    : '<button class="btn danger s"><i data-lucide="trash-2"></i>Ջնջել</button>'
+  const notes = []
+  if (st === 'admin') notes.push('<div class="notice neutral"><i data-lucide="shield-check"></i><span>Ադմինն ունի ամեն թույլտվություն, միշտ, նաև հետագայում ավելացվողները · փոխել կամ ջնջել չի լինի</span></div>')
+  if (st === 'own') notes.push('<div class="notice neutral"><i data-lucide="lock"></i><span>Սա ձեր սեփական դերն է · այն փոխում է մեկ ուրիշը, ով ունի «Դերերի կառավարում»</span></div>')
+  if (st === 'locked') notes.push('<div class="notice neutral"><i data-lucide="lock"></i><span>Կողպված թույլտվությունները դուք չունեք, ուստի տալ էլ չեք կարող</span></div>')
+  if (st === 'inuse') notes.push('<div class="notice amber" role="status"><i data-lucide="triangle-alert"></i><span>«Դիսպետչեր»-ը ունի <b class="num">3</b> օպերատոր · նախ նրանց տվեք այլ դեր, հետո ջնջեք</span></div>')
+  if (st === 'conflict') notes.push('<div class="notice blue" role="status"><i data-lucide="refresh-cw"></i><span>Դերը փոխվել է, մինչ խմբագրում էիք · թարմացրեք և կրկնեք</span><button class="btn secondary s" style="margin-left:auto">Թարմացնել</button></div>')
+  const title = role ? role.name : 'Շաբաթ-կիրակի'
+  const sub = role ? `<span class="num">${role.ops}</span> օպերատոր` : 'նոր'
+  const shown = role ? role.shown : 'dispatcher'
+  const foot = readOnly ? '' : st === 'diff'
+    ? `<div class="ft"><div class="notice neutral diff" role="status"><i data-lucide="list-checks"></i><span>Կփոխվի՝ <b>+ ${label['rides.cancel']}</b>, <b>+ ${label['rides.export']}</b>, <b>− ${label['drivers.edit']}</b> · կգործի <b class="num">2</b> օպերատորի հաջորդ քայլից</span></div>
+        <button class="btn ghost">Չեղարկել</button><button class="btn primary"><i data-lucide="check"></i>Պահել <span class="kbd">⌘↵</span></button></div>`
+    : `<div class="ft"><span class="faint" style="font:var(--c-small);flex:1">Փոփոխություն չկա</span><button class="btn primary" disabled style="opacity:.5"><i data-lucide="check"></i>Պահել <span class="kbd">⌘↵</span></button></div>`
+  document.getElementById('editor').innerHTML = `
+    <div class="card-h"><h2 id="k-role">${title}</h2><span class="sub">${sub}</span>${role && role.builtIn ? '<span class="pill brand"><i data-lucide="shield-check"></i>Ներկառուցված</span>' : ''}
+      <div class="end">${role && !role.builtIn && !readOnly ? '<button class="btn ghost s"><i data-lucide="pencil"></i>Անվանափոխել</button>' : ''}${role ? '<button class="btn secondary s"><i data-lucide="copy"></i>Պատճենել</button>' : ''}${readOnly ? '' : deleteBtn}</div></div>
+    <div class="ed-top">
+      <div class="desc"><span class="label">Նկարագրություն</span><div class="input"${readOnly ? ' style="background:var(--surface-alt)"' : ''}><span class="val${role ? '' : ' ph'}">${role ? role.desc : 'Ինչի համար է դերը'}</span></div></div>
+      <div><span class="label">Վարորդներին երևում է որպես</span><nav class="seg" aria-label="Վարորդներին երևում է որպես"><button class="${shown === 'dispatcher' ? 'on' : ''}">Դիսպետչեր</button><button class="${shown === 'office' ? 'on' : ''}">Գրասենյակ</button></nav></div>
+    </div>
+    ${notes.length ? `<div class="ed-notes">${notes.join('')}</div>` : ''}
+    <div class="colh" style="margin-top:8px"><span>Բաժին</span><span>Դիտել</span><span>Գործողություններ · նշելը նշում է նաև «Դիտել»</span></div>
+    <div class="scroll-y grow areas">${AREAS.map(areaRow).join('')}</div>
+    ${foot}`
+
+  const me = document.querySelector('.nav .me .who')
+  if (me) me.innerHTML = st === 'locked' ? '<b>Լիլիթ Սարգսյան</b><span>Անձնակազմի մենեջեր</span>' : st === 'own' ? '<b>Անի Դավթյան</b><span>Դիսպետչեր</span>' : '<b>Գոհար Մինասյան</b><span>Ադմին</span>'
+  icons(); document.documentElement.dataset.mapReady = 'none'
+</script>
+</body>
+</html>

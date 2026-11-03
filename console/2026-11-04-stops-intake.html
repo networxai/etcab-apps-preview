@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stops · New order</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="2026-11-04-review.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../mapgl.local.js"></script>
+<script src="../kit.js"></script>
+<script src="../routes.js"></script>
+<script src="console.js"></script>
+<script src="2026-11-04-review.js"></script>
+<style>
+  /* S-1 / UX2-2, UX2-10, UX2-11 (review 2026-11-03). The dispatch screen at 1440 with New order taking a ride with two stops.
+     The only change to dispatch.html's layout is inside the intake card: the route is ONE rail, A · 1 · 2 · B. */
+  .in .card-b { gap: 10px; }
+  .feeline { display: flex; align-items: center; gap: 6px; font: var(--c-small); color: var(--ink-muted); }
+  .feeline svg { width: 14px; height: 14px; color: var(--ink-faint); }
+  .mapchip { top: 12px; right: 12px; padding: 0 12px; height: 32px; display: flex; align-items: center; gap: 6px; font: var(--c-label); color: var(--danger-c); }
+  .mapchip svg { width: 14px; height: 14px; }
+  .livemsg { font: var(--c-small); color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+  .livemsg svg { width: 14px; height: 14px; color: var(--ok-text); }
+</style>
+</head>
+<body>
+<div class="screen rail" id="screen">
+  <div class="main">
+    <header class="bar">
+      <h1>Դիսպետչեր</h1>
+      <span class="crumb"><i data-lucide="clock"></i><span class="num">9:41</span> · Ուրբաթ · Երևան</span>
+      <div class="live"></div>
+    </header>
+    <div class="content">
+      <section class="card q" aria-label="Հերթ">
+        <div class="card-h" style="padding:0 12px">
+          <div class="tabs" role="tablist"><button class="on" role="tab" aria-selected="true">Հիմա <span class="c num">10</span></button><button role="tab" aria-selected="false">Նախնական <span class="c num">8</span></button></div>
+          <div class="end"><span class="chip" style="height:26px">Իմերը <span class="c num">1</span></span><button class="btn ghost icon s" aria-label="Որոնել հերթում (/)"><i data-lucide="search"></i></button></div>
+        </div>
+        <div class="scroll-y grow" id="queue"></div>
+        <div class="legend"><span><span class="kbd">F2</span>նոր պատվեր</span><span><span class="kbd">Alt+S</span>կանգառ</span><span><span class="kbd">Alt+↑↓</span>տեղափոխել</span><span style="margin-left:auto"><span class="kbd">↵</span>ստեղծել</span></div>
+      </section>
+
+      <section class="card in" aria-label="Պատվերի ընդունում">
+        <div class="card-h"><h2 id="t-new">Նոր պատվեր</h2><span class="kbd">F2</span><span class="end"><span class="pill"><i data-lucide="phone"></i><span class="num">00:14</span></span></span></div>
+        <div class="card-b scroll-y grow" id="intake"></div>
+        <div class="actbar">
+          <div class="sum"><b id="sumfare"></b><span class="num" id="sumtxt"></span></div>
+          <button class="btn ghost icon" aria-label="Մաքրել դաշտերը (Esc)"><i data-lucide="eraser"></i></button>
+          <button class="btn primary l" id="create">Ստեղծել պատվեր <span class="kbd">↵</span></button>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Քարտեզ">
+        <div class="maphost"><div id="map"></div>
+          <div class="mapctl float mapkey" data-overlay><span><i style="background:var(--brand)"></i>Ազատ <b class="num">6</b></span><span><i style="background:var(--ink)"></i>Պատվերով <b class="num">4</b></span></div>
+          <div class="mapctl float mapchip" id="mapchip" hidden><i data-lucide="map-pin-off"></i>Կանգառ 1՝ քարտեզում կետ չկա</div>
+        </div>
+      </section>
+
+      <section class="card strip" aria-label="Վարորդներ հերթափոխում">
+        <div class="lead"><b>Հերթափոխում <span class="num faint">12</span></b>
+          <div class="cnt"><span><i style="background:var(--ok-dot)"></i>Ազատ <b class="num">6</b></span><span><i style="background:var(--ink)"></i>Պատվերով <b class="num">4</b></span><span><i style="background:var(--warn)"></i>Բացակա <b class="num">1</b></span><span><i style="background:var(--danger)"></i>Կապ չկա <b class="num">1</b></span></div></div>
+        <div class="list" id="strip"></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+  shell('dispatch')
+  const ST = mockStates([
+    ['', 'Երկու կանգառ · ամեն ինչ ընտրված'],
+    ['unpicked', 'Enter · կանգառ 1-ը ընտրված չէ (UX2-2)'],
+    ['added', '«+ Կանգառ» · նոր դաշտը ֆոկուսում (UX2-11)'],
+    ['removed', '× · ֆոկուսը՝ հաջորդ կանգառին (UX2-11)'],
+    ['nodest', 'Նպատակակետ չկա · հուշում, ոչ անջատված կոճակ'],
+    ['move', 'Alt+↑ · կանգառ 2 → 1 (ստեղնաշարով)'],
+    ['max', '5 կանգառ · առավելագույնը'],
+    ['ru', 'Ռուսերեն · երկարություն'],
+  ])
+  const S = STOPRIDE, RU = ST === 'ru'
+  const T = RU ? { from: 'Откуда', to: 'Куда', opt: 'необязательно', stop: (n) => `Остановка ${n}`, add: '+ Остановка', rm: (n) => `Убрать остановку ${n}`, mv: (n) => `Переместить остановку ${n}`, newo: 'Новый заказ', create: 'Создать заказ', phone: 'Телефон', tier: 'Тариф', when: 'Когда', now: 'Сейчас', pay: 'Оплата', cash: 'Наличные', hint: 'Перетащите или Alt+↑ / Alt+↓', fee: (n, a) => `Остановок: ${n} · ${a}`, need: 'Сначала укажите, куда' }
+    : { from: 'Որտեղից', to: 'Ուր', opt: 'ոչ պարտադիր', stop: (n) => `Կանգառ ${n}`, add: '+ Կանգառ', rm: (n) => `Հեռացնել կանգառ ${n}`, mv: (n) => `Տեղափոխել կանգառ ${n}`, newo: 'Նոր պատվեր', create: 'Ստեղծել պատվեր', phone: 'Հեռախոս', tier: 'Սակագին', when: 'Երբ', now: 'Հիմա', pay: 'Վճարում', cash: 'Կանխիկ', hint: 'Քաշեք կամ՝ Alt+↑ / Alt+↓', fee: (n, a) => `${n} կանգառ · ${a}`, need: 'Նախ նշեք նպատակակետը' }
+  if (RU) { document.getElementById('t-new').textContent = T.newo; document.getElementById('create').firstChild.textContent = T.create + ' ' }
+
+  /* Queue: the calm 9:41 (one claimed row is this operator's, «Իմը»). */
+  document.getElementById('queue').innerHTML = LANES().map((L) => lane(L, ACTS)).join('')
+
+  /* ── The route rail ── */
+  const ok = '<i data-lucide="circle-check" style="color:var(--ok)"></i>'
+  const caret = '<span class="caret"></span>'
+  const field = (v, o = {}) => `<div class="input l${o.focus ? ' focus' : ''}${o.err ? ' err' : ''}" role="combobox" aria-expanded="${o.open ? 'true' : 'false'}" aria-label="${o.label}"${o.err ? ' aria-invalid="true" aria-describedby="e-stop"' : ''}>
+      <span class="val${v ? '' : ' ph'}">${v || o.ph || ''}${o.focus ? caret : ''}</span>${o.picked ? ok : o.focus && v ? '<span class="kbd">↑↓</span>' : ''}</div>`
+  /* A stop row: pin · field · grip · ×. The grip and × are NOT tab stops (Tab goes field → field during a call); they are
+     reached by pointer, or from the field by Alt+↑/↓ (move) and Alt+Delete (remove) — both announced in the legend. */
+  const stopRow = (n, v, o = {}) => `<div class="rt-row${o.drag ? ' drag' : ''}"><span class="pin n${o.err ? ' err' : ''}" aria-hidden="true">${n}</span>
+      ${field(v, { ...o, label: T.stop(n) })}
+      <button class="grip" tabindex="-1" aria-label="${T.mv(n)} · Alt+↑ / Alt+↓" title="${T.hint}"><i data-lucide="grip-vertical"></i></button>
+      <button class="btn ghost icon s" tabindex="-1" aria-label="${T.rm(n)} · Alt+Delete"><i data-lucide="x"></i></button></div>`
+  const abRow = (b, v, o = {}) => `<div class="rt-row ab"><span class="pin${b ? ' b' : ''}" aria-hidden="true">${b ? 'Բ' : 'Ա'}</span>${field(v, { ...o, label: b ? T.to : T.from })}</div>`
+  const addRow = (o = {}) => `<div class="rt-add"><span class="plus" aria-hidden="true"><i data-lucide="plus"></i></span>
+      <button class="btn ghost s" aria-describedby="h-add"${o.focus ? ' style="outline:2px solid var(--focus-ring);outline-offset:1px"' : ''}>${T.add} <span class="kbd">Alt+S</span></button>
+      ${o.hint ? `<span class="faint" id="h-add">${o.hint}</span>` : '<span id="h-add" class="sr">Alt+S</span>'}</div>`
+  const suggest = (items) => `<div class="pop" data-overlay role="listbox" aria-label="Հասցեների առաջարկներ" style="position:static;margin:2px 0 0 28px">${items.map((x, i) =>
+      `<div class="${i ? '' : 'on'}" role="option" aria-selected="${!i}"><i data-lucide="${x[0]}"></i><span>${x[1]}</span><span class="faint">· ${x[2]}</span></div>`).join('')}</div>`
+
+  let rail = '', stops = 2, err = false, fee = true, live = ''
+  const head = `<div class="lbls"><span></span><label class="label">${T.from} · ${RU ? 'остановки' : 'կանգառներ'} · ${T.to}</label></div>`
+  if (ST === 'unpicked') {
+    /* Enter pressed while «Կանգառ 1» holds typed text with no point (the caller said it; nobody picked a suggestion).
+       Nothing is created: the field takes focus, its list opens, and the message is read through aria-describedby. */
+    err = true
+    rail = head + abRow(0, S.a, { picked: 1 })
+      + stopRow(1, 'Մալաթիա շուկա', { focus: 1, err: 1, open: 1 })
+      + `<p class="ferr rt-sub" id="e-stop"><i data-lucide="circle-alert"></i>Ընտրեք կետը ցուցակից կամ հեռացրեք կանգառը</p>`
+      + `<div class="rt-sub">${suggest([['store', 'Մալաթիա շուկա', 'Սեբաստիա 10, Մալաթիա-Սեբաստիա'], ['map-pin', 'Մալաթիա 1-ին փողոց', 'Մալաթիա-Սեբաստիա'], ['bus', 'Մալաթիա · կանգառ', 'Րաֆֆու փ.']])}</div>`
+      + stopRow(2, S.s2, { picked: 1 }) + addRow() + abRow(1, S.b, { picked: 1 })
+  } else if (ST === 'added') {
+    stops = 3
+    rail = head + abRow(0, S.a, { picked: 1 }) + stopRow(1, S.s1, { picked: 1 }) + stopRow(2, S.s2, { picked: 1 })
+      + stopRow(3, '', { focus: 1, ph: 'օր. Կասկադ' }) + addRow() + abRow(1, S.b, { picked: 1 })
+    live = 'Կանգառ 3-ն ավելացավ · գրեք հասցեն'
+  } else if (ST === 'removed') {
+    /* × on «Կանգառ 1»: the old stop 2 is now stop 1 and holds focus (next, else previous, else «+ Կանգառ»). */
+    stops = 1
+    rail = head + abRow(0, S.a, { picked: 1 }) + stopRow(1, S.s2, { picked: 1, focus: 1 }) + addRow() + abRow(1, S.b, { picked: 1 })
+    live = 'Կանգառ 1-ը հեռացվեց · ֆոկուսը՝ «Բաղրամյան 24»-ին'
+  } else if (ST === 'nodest') {
+    /* No destination yet. «+ Կանգառ» stays ENABLED: pressing it moves focus to «Ուր» and the hint says why — a disabled
+       button's title is never shown and never read (UX2-11). */
+    stops = 0; fee = false
+    rail = head + abRow(0, S.a, { picked: 1 }) + addRow({ hint: T.need, focus: 1 }) + abRow(1, '', { focus: 1, ph: 'օր. Կոմիտասի պող. 22' })
+  } else if (ST === 'move') {
+    rail = head + abRow(0, S.a, { picked: 1 }) + `<div class="rt-slot" aria-hidden="true"></div>` + stopRow(1, S.s2, { picked: 1, focus: 1, drag: 1 }) + stopRow(2, S.s1, { picked: 1 }) + addRow() + abRow(1, S.b, { picked: 1 })
+    live = 'Կանգառ 2-ը տեղափոխվեց 1-ին տեղ'
+  } else if (ST === 'max') {
+    stops = 5
+    const xs = [S.s1, S.s2, 'Կասկադ, Թամանյան փ.', 'Օպերա, Թումանյան 54', 'Հյուսիսային պող. 1']
+    rail = head + abRow(0, S.a, { picked: 1 }) + xs.map((x, i) => stopRow(i + 1, x, { picked: 1 })).join('')
+      + `<div class="rt-add"><span class="plus" aria-hidden="true"><i data-lucide="ban"></i></span><span class="faint" style="grid-column:2/4">Առավելագույնը՝ 5 կանգառ</span></div>` + abRow(1, S.b, { picked: 1 })
+  } else {
+    rail = head + abRow(0, S.a, { picked: 1 }) + stopRow(1, S.s1, { picked: 1 }) + stopRow(2, S.s2, { picked: 1 }) + addRow() + abRow(1, S.b, { picked: 1, focus: ST === '' })
+  }
+
+  const tierRow = () => { let t = ''; TIERS.slice(0, 3).forEach((x, i) => { t += `<button class="tierb${i === 0 ? ' on' : ''}"><span class="car xs">${carImg(x.id)}</span><span class="n">${x.name.replace('Eco ', '')}</span><span class="p"><i class="tk">${i + 2}</i>${amd(fare(x, S.km, S.min) + (fee ? stops * S.fee : 0))}</span></button>` }); return t }
+  const base = fare(TIERS[0], S.km, S.min)
+  document.getElementById('intake').innerHTML = `
+    <div><label class="label">${T.phone}</label><div class="input l"><i data-lucide="phone"></i><span class="val mono">${S.phone}</span></div></div>
+    <div class="cust"><div class="t"><span>${S.name}</span><span class="faint num">· 14 պատվեր · վերջինը՝ երեկ</span></div>
+      <div class="rec"><span class="chip">Կոմիտաս 12</span><span class="chip">Վազգեն Սարգսյան 10</span><span class="chip">Զվարթնոց</span></div></div>
+    <div class="rt" role="group" aria-label="Երթուղի">${rail}</div>
+    ${live ? `<p class="livemsg" role="status" aria-live="polite"><i data-lucide="check"></i>${live}</p>` : ''}
+    ${fee && stops ? `<p class="feeline"><i data-lucide="route"></i>${T.fee(stops, amd(stops * S.fee))} · <span>գինը ներառում է</span></p>` : ''}
+    <div><label class="label">${T.tier} <span class="faint" style="font-weight:400">· 1–8</span></label><div class="tiers">${tierRow()}</div></div>
+    <div class="two">
+      <div><label class="label">${T.when}</label><div class="input"><i data-lucide="clock"></i><span class="val">${T.now}</span><i data-lucide="chevron-down"></i></div></div>
+      <div><label class="label">${T.pay}</label><div class="input"><i data-lucide="banknote"></i><span class="val">${T.cash}</span><i data-lucide="chevron-down"></i></div></div>
+    </div>`
+  document.getElementById('sumfare').textContent = err ? '—' : amd(base + (fee ? stops * S.fee : 0))
+  document.getElementById('sumtxt').innerHTML = err ? '<span style="color:var(--danger-c)">Կանգառ 1-ը ընտրված չէ</span>' : `Eco City · ${ECO.dec(S.km)} կմ · ${S.min} ր${stops ? ` · ${stops} կանգառ` : ''}`
+  if (err) document.getElementById('mapchip').hidden = false
+
+  /* Strip (as dispatch.html) */
+  const order = { free: 0, away: 2, lost: 3, ride: 1, off: 4 }, idle = ['14 ր', '9 ր', '6 ր', '4 ր', '2 ր', '1 ր']
+  let fi = 0
+  document.getElementById('strip').innerHTML = DRIVERS.filter((d) => d.state !== 'off').sort((a, b) => order[a.state] - order[b.state]).map((d) => {
+    const [tone, word] = DSTATE[d.state]
+    const tail = d.state === 'free' ? `ազատ ${idle[fi++] || '1 ր'}` : d.state === 'ride' ? '→ Կոմիտաս 12' : d.state === 'lost' ? 'դիրքը՝ 03:40 առաջ' : 'բացակա 7 ր'
+    return `<div class="dc"><span class="car s">${carImg(d.tier)}</span><span class="nm">${d.name.split(' ')[0]} ${d.name.split(' ')[1][0]}.</span><span class="pl"><span class="plate">${d.plate}</span></span>
+      <span class="st"><span class="pill ${tone}" style="height:20px"><i class="d"></i>${word}</span><span class="trunc">${tail}</span></span></div>`
+  }).join('')
+
+  specNotes(`<h3>Ինչ է փոխվում (S-1, UX2-2, UX2-10, UX2-11)</h3>
+    <ul><li>Երթուղին մեկ ուղղաձիգ գիծ է՝ <b>Ա · 1 · 2 · Բ</b>, այն հերթականությամբ, որով մեքենան կգնա։ Քարտեզի համարակալված պինները նույնն են (սպիտակ շրջան, սև եզր, mono թիվ)։</li>
+    <li>«+ Կանգառ»-ը վերջին կանգառի և Բ-ի միջև է, նույն գծի վրա։ Առավելագույնը՝ 5 (API <code>MAX_RIDE_STOPS</code>)։</li>
+    <li>Կանգառի վճարը գնի մեջ է և երևում է առանձին տողով (սակագնի <code>stop_fee</code>)։</li></ul>
+    <h3>Ֆոկուս և ստեղնաշար</h3>
+    <ul><li><b>Tab</b>՝ դաշտից դաշտ. Ա → 1 → 2 → «+ Կանգառ» → Բ → Սակագին։ Grip-ը և ×-ը Tab-ի մեջ չեն (զանգի ժամանակ ավելորդ կանգառներ են)։</li>
+    <li><b>Alt+S</b> ձևի ցանկացած տեղից՝ ավելացնում է կանգառ <i>վերջում</i> և ֆոկուսը դնում նոր դաշտին (placeholder «օր. …»)։</li>
+    <li><b>Alt+↑ / Alt+↓</b> կանգառի դաշտում՝ տեղափոխում է այն. ֆոկուսը մնում է նույն դաշտում, polite status-ը կարդում է «Կանգառ 2-ը տեղափոխվեց 1-ին տեղ»։ Մկնիկով՝ grip-ով քաշել (drop slot-ը՝ կանաչ գիծ)։</li>
+    <li><b>Alt+Delete</b> կամ ×՝ հեռացնում է. ֆոկուսը՝ հաջորդ կանգառին, եթե չկա՝ նախորդին, եթե չկա՝ «+ Կանգառ»-ին։ Երբեք <code>&lt;body&gt;</code>-ին։</li>
+    <li>Նպատակակետ չլինելու դեպքում «+ Կանգառ»-ը <b>անջատված չէ</b>. սեղմելիս ֆոկուսը գնում է «Ուր»-ին, իսկ կողքին երևում է «Նախ նշեք նպատակակետը» (տեսանելի և կարդացվող, ոչ թե <code>title</code>)։</li>
+    <li><b>Esc</b> առաջարկների ցանկում՝ փակում է ցանկը, ոչ ձևը։ Երկրորդ Esc-ը՝ մաքրում (ինչպես այսօր)։</li></ul>
+    <h3>Enter, երբ կանգառը ընտրված չէ (UX2-2)</h3>
+    <ul><li>Պատվերը <b>չի ստեղծվում</b>։ Առաջին այդպիսի կանգառը ստանում է ֆոկուս, ցանկը բացվում է, դաշտը կարմիր եզր է ստանում, իսկ տակը՝ «Ընտրեք կետը ցուցակից կամ հեռացրեք կանգառը» (<code>aria-describedby</code>)։ Ձևը չի մաքրվում։</li>
+    <li>Ամփոփումը (գինը) դառնում է «—» և ասում է ինչու. քարտեզին՝ «Կանգառ 1՝ քարտեզում կետ չկա»։</li>
+    <li>Կանգառը պարտադիր դաշտ չէ (§9.8 #4). դատարկ կանգառը ուղղակի չի ուղարկվում։ Բայց գրված տեքստը պարտավորություն է։</li></ul>
+    <h3>Ստուգվող կանոններ</h3>
+    <ul><li>Ռուսերենով (Mockup → Ռուսերեն) ոչ մի պիտակ ու կոճակ չի կտրվում 380 px քարտում։</li>
+    <li>Կանգառի դաշտը 36 px (L) է, ինչպես Ա-ն ու Բ-ն. ամբողջ ձևը 1440×900-ում տեղավորվում է առանց ներքին scroll-ի մինչև 2 կանգառ։</li></ul>`)
+
+  icons()
+
+  /* Map: the same order as the rail. */
+  const P = ROUTES.pickupToDrop.pts
+  const map = makeMap(document.getElementById('map'), { fit: P, padTL: [60, 70], padBR: [60, 40], badge: { bottom: '12px', right: '12px' } })
+  DRIVERS.slice(0, 8).forEach((d, i) => {
+    const fill = d.state === 'free' ? 'var(--brand)' : d.state === 'ride' ? 'var(--car-top)' : 'var(--ink-faint)'
+    htmlMarker(map, d.ll, `<div class="mk-car ${d.state}">${carTop((i * 47) % 360, fill)}</div>`, [40, 40])
+  })
+  if (stops) drawRoute(map, P, { weight: 5 })
+  const order2 = ST === 'move' ? [{ f: .62 }, { f: .3 }] : ST === 'removed' ? [{ f: .62 }] : ST === 'max' ? [{ f: .2 }, { f: .38 }, { f: .55 }, { f: .7 }, { f: .85 }] : ST === 'added' ? [{ f: .3 }, { f: .62 }] : ST === 'unpicked' ? [] : stops ? [{ f: .3 }, { f: .62 }] : []
+  if (ST === 'unpicked') { drawRoute(map, P, { weight: 5 }); htmlMarker(map, STOPRIDE.at(.62), '<div class="mk-n" aria-label="Կանգառ 2">2</div>', [24, 24]) }
+  routePins(map, P, { stops: order2, noB: ST === 'nodest' })
+</script>
+</body>
+</html>

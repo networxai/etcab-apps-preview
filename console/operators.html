@@ -38,6 +38,17 @@
   .denied .box { width: 520px; text-align: left; display: flex; flex-direction: column; gap: 12px; }
   .denied h2 { font: var(--c-title); }
   .denied p { font: var(--c-body); color: var(--ink-muted); }
+  /* Console RBAC (2026-10-31): the role is the fleet's own, picked in the row — ?state=role opens the picker under
+     Մարիամ Հ.: every role with how many hold it; a role holding more than you is not offered, said why. */
+  .rpick { position: relative; }
+  .rpick .input { width: 180px; height: 28px; }
+  .rlist { position: absolute; top: 32px; left: 0; z-index: 5; width: 280px; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--e2, var(--e1)); padding: 4px; display: flex; flex-direction: column; }
+  .rlist .o { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; border-radius: 6px; font: var(--c-row); }
+  .rlist .o.on { background: var(--surface-alt); }
+  .rlist .o .c { margin-left: auto; font: var(--c-small); color: var(--ink-faint); }
+  .rlist .o.off { color: var(--ink-faint); }
+  .rlist .ft2 { border-top: 1px solid var(--line-soft); margin-top: 4px; padding: 8px 8px 4px; font: var(--c-small); }
+  .ops td.rc { overflow: visible; }
   .ahead { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-tag); background: var(--info-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--info); font: 500 12px/16px var(--font); }
   @media (max-width: 1400px) { .ops .acts { grid-template-columns: 96px 40px 240px 40px; } .ops .lbl-s { display: none; } .ops col.c-acts { width: 460px !important; } .hide-s { display: none; } }
 </style>
@@ -63,6 +74,8 @@
   const st = q.get('state') || '', disp = q.get('as') === 'dispatcher'
   shell('operators')
   const OPS = [...ECO.OPERATORS.map((o) => ({ ...o, disabled: false })), { name: 'Արսեն Վարդանյան', ini: 'ԱՎ', role: 'dispatcher', email: 'arsen@ecotaxi.am', disabled: true }]
+  OPS.find((o) => o.email === 'sona@ecotaxi.am').role = 'night'
+  const ROLE_NAME = { admin: 'Ադմին', dispatcher: 'Դիսպետչեր', night: 'Գիշերային դիսպետչեր' }
   const SELF = 'gohar@ecotaxi.am'
   OPS.sort((a, b) => (a.email === SELF ? -1 : b.email === SELF ? 1 : 0))
 
@@ -79,14 +92,21 @@
     icons(); document.documentElement.dataset.mapReady = 'none'
   } else {
     document.getElementById('count').textContent = OPS.length
-    const pick = { reset: 'mariam@ecotaxi.am', totp: 'sona@ecotaxi.am', 'totp-done': 'sona@ecotaxi.am', delete: 'arsen@ecotaxi.am' }[st]
+    const pick = { role: 'mariam@ecotaxi.am', reset: 'mariam@ecotaxi.am', totp: 'sona@ecotaxi.am', 'totp-done': 'sona@ecotaxi.am', delete: 'arsen@ecotaxi.am' }[st]
     const n = (f) => OPS.filter(f).length
     const row = (o) => {
       const self = o.email === SELF, on = o.email === pick
-      const role = o.role === 'admin' ? 'Ադմին' : 'Դիսպետչեր'
+      const role = ROLE_NAME[o.role]
+      const picker = st === 'role' && on ? `<div class="rlist" role="listbox" aria-label="Դեր">
+          <span class="o" role="option"><i data-lucide="shield-check" style="width:14px;height:14px;color:var(--brand-text)"></i>Ադմին<span class="c">1</span></span>
+          <span class="o on" role="option" aria-selected="true">Դիսպետչեր<span class="c">3</span></span>
+          <span class="o" role="option">Գիշերային դիսպետչեր<span class="c">2</span></span>
+          <span class="o" role="option">Հաշվապահ<span class="c">1</span></span>
+          <span class="o" role="option">Դիտորդ<span class="c">0</span></span>
+          <span class="ft2"><a href="roles.html?theme=${THEME}" style="color:var(--brand-text)">Դերերը և թույլտվությունները →</a></span></div>` : ''
       const totpArmed = st === 'totp' && on
       let h = `<tr class="${o.disabled ? 'off ' : ''}${on ? 'on' : ''}"><td><span class="em"><span class="av">${o.ini}</span><span style="min-width:0"><span class="mono">${o.email}</span>${self ? ' <span class="self">(դուք)</span>' : ''}<span class="nm">${o.name}</span></span></span></td>
-        <td>${role}</td><td><span class="pill ${o.disabled ? '' : 'ok'}"><i class="d"></i>${o.disabled ? 'Անջատված' : 'Ակտիվ'}</span></td>
+        <td class="rc">${self ? role : `<span class="rpick"><span class="input${st === 'role' && on ? ' focus' : ''}" role="combobox" aria-expanded="${st === 'role' && on}" aria-label="Դեր — ${o.email}"><span class="val">${role}</span><i data-lucide="chevrons-up-down"></i></span>${picker}</span>`}</td><td><span class="pill ${o.disabled ? '' : 'ok'}"><i class="d"></i>${o.disabled ? 'Անջատված' : 'Ակտիվ'}</span></td>
         <td><span class="acts">
           <span>${self ? '' : `<button class="btn secondary s" aria-label="${o.disabled ? 'Միացնել' : 'Անջատել'} — ${o.email}">${o.disabled ? 'Միացնել' : 'Անջատել'}</button>`}</span>
           <span><button class="btn ghost s${self || on ? '' : ' rev-act'}" aria-expanded="${st === 'reset' && on}" aria-label="Փոխել գաղտնաբառը — ${o.email}" title="Փոխել գաղտնաբառը — ${o.email}"><i data-lucide="key-round"></i><span class="lbl-s">Փոխել գաղտնաբառը</span></button></span>
@@ -111,15 +131,14 @@
       <div class="toolrow">
         <div class="input" style="width:260px"><i data-lucide="search"></i><span class="val ph">օր. anna@eco.am</span><span class="kbd">/</span></div>
         <div role="group" aria-label="Զտիչներ" class="row-flex" style="gap:6px">
-          <span class="chip" role="button" aria-pressed="false">Ադմին <span class="c num">${n((o) => o.role === 'admin' && !o.disabled)}</span></span>
-          <span class="chip" role="button" aria-pressed="false">Դիսպետչեր <span class="c num">${n((o) => o.role === 'dispatcher' && !o.disabled)}</span></span>
+          ${Object.entries(ROLE_NAME).map(([k, v]) => `<span class="chip" role="button" aria-pressed="false">${v} <span class="c num">${n((o) => o.role === k && !o.disabled)}</span></span>`).join('')}
           <span class="chip" role="button" aria-pressed="false">Անջատված <span class="c num">${n((o) => o.disabled)}</span></span></div>
         <span class="sp"></span>
         <button class="btn secondary" aria-expanded="${st === 'add'}" aria-keyshortcuts="N"><i data-lucide="plus"></i>Նոր օպերատոր <span class="kbd">N</span></button>
       </div>
       <div class="warns"><div class="notice neutral"><i data-lucide="info"></i><span>Անջատելը դուրս է բերում անմիջապես, նույնիսկ զանգի ընթացքում · հետ շրջելի է</span></div></div>
       <div class="scroll-y grow" data-truncate>
-        <table class="tbl ops" aria-label="Օպերատորներ"><colgroup><col><col style="width:140px"><col style="width:132px"><col style="width:640px" class="c-acts"></colgroup>
+        <table class="tbl ops" aria-label="Օպերատորներ"><colgroup><col><col style="width:204px"><col style="width:132px"><col style="width:640px" class="c-acts"></colgroup>
           <thead><tr><th>Էլ. փոստ</th><th>Դեր</th><th>Վիճակ</th><th></th></tr></thead><tbody>${add}${OPS.map(row).join('')}</tbody></table></div>`
     /* The signed-in operator on this page is the admin. */
     const me = document.querySelector('.nav .me .who')

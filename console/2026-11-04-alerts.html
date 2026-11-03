@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alerts · sounds, SOS, problems</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="2026-11-04-review.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../mapgl.local.js"></script>
+<script src="../kit.js"></script>
+<script src="../routes.js"></script>
+<script src="console.js"></script>
+<script src="2026-11-04-review.js"></script>
+<style>
+  /* UX2-4 / S-5 (sounds per event, SOS locked on, a test button, the shift-start check), UX2-9 (SOS strip: several at
+     once, two-step resolve, where the car is NOW), UX2-6/7 + S-6 (problems lane: grouped by reason, SOS pinned first,
+     capped so new orders stay visible, actions on one line that wraps instead of truncating). */
+  .q .stack { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .q .rest { flex: 1; min-height: 0; overflow: auto; }
+  .main.has-top { grid-template-rows: var(--h-bar) auto minmax(0, 1fr); }
+  .sos .l2 .fix { opacity: 1; }
+  .sos .l1 .of { font: 500 12px/16px var(--mono); }
+</style>
+</head>
+<body>
+<div class="screen rail" id="screen">
+  <div class="main" id="main">
+    <header class="bar">
+      <h1>Դիսպետչեր</h1>
+      <span class="crumb"><i data-lucide="clock"></i><span class="num" id="clock">9:41</span> · Ուրբաթ · Երևան</span>
+      <div class="live"></div>
+    </header>
+    <div class="content">
+      <section class="card q" aria-label="Հերթ">
+        <div class="card-h" style="padding:0 12px"><div class="tabs"><button class="on">Հիմա <span class="c num" id="nowc">10</span></button><button>Նախնական <span class="c num">8</span></button></div>
+          <div class="end"><button class="btn ghost icon s" aria-label="Որոնել հերթում (/)"><i data-lucide="search"></i></button></div></div>
+        <div class="stack" id="queue"></div>
+        <div class="legend"><span><span class="kbd">F2</span>նոր պատվեր</span><span><span class="kbd">A</span>նշանակել</span><span><span class="kbd">P</span>խնդիրներ</span></div>
+      </section>
+      <section class="card in" aria-label="Պատվերի ընդունում">
+        <div class="card-h"><h2>Նոր պատվեր</h2><span class="kbd">F2</span></div>
+        <div class="card-b grow" style="display:flex;flex-direction:column;gap:12px">
+          <div><label class="label">Հեռախոս</label><div class="input l focus"><i data-lucide="phone"></i><span class="val mono">093 15-62-40<span class="caret"></span></span></div></div>
+          <p class="fnote"><i data-lucide="keyboard"></i>Ֆոկուսը մնում է այստեղ. SOS-ը, ձայնի պատուհանը և խնդիրները երբեք չեն վերցնում այն (§9.8 #2)։</p></div>
+        <div class="actbar"><div class="sum"><b>—</b><span>Հեռախոսը՝ առաջինը</span></div><button class="btn primary l">Ստեղծել պատվեր <span class="kbd">↵</span></button></div>
+      </section>
+      <section class="card" aria-label="Քարտեզ"><div class="maphost"><div id="map"></div></div></section>
+      <section class="card strip" aria-label="Վարորդներ հերթափոխում">
+        <div class="lead"><b>Հերթափոխում <span class="num faint">12</span></b><div class="cnt"><span><i style="background:var(--ok-dot)"></i>Ազատ <b class="num">5</b></span><span><i style="background:var(--ink)"></i>Պատվերով <b class="num">5</b></span></div></div>
+        <div class="list" id="strip"></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+  shell('dispatch')
+  const ST = mockStates([
+    ['', 'Ձայներ · պատուհանը բաց'],
+    ['test', 'Ձայներ · «Փորձել» նվագում է'],
+    ['muted', 'Մուտքից հետո · ինչ-որ բան անջատված է'],
+    ['sos', 'SOS · երկու միաժամանակ'],
+    ['sos-armed', 'SOS · «Լուծված է» երկրորդ քայլ'],
+    ['problems', 'Խնդիրներ · խմբավորված, սահմանափակ (վատագույն դեպք)'],
+  ])
+  const live = document.querySelector('.bar .live')
+  const vol = live.querySelector('button[aria-label="Ձայնը միացված է"]')
+
+  /* ── Sounds popover (UX2-4 / S-5) ── */
+  const snd = (ic, name, sub, o = {}) => `<div class="snd-r${o.sos ? ' sos' : ''}${o.playing ? ' playing' : ''}"><span class="ic"><i data-lucide="${ic}"></i></span>
+      <span class="t"><b>${name}</b><span>${sub}</span></span>
+      <button class="btn secondary s" aria-label="Փորձել՝ ${name}">${o.playing ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>Նվագում է' : '<i data-lucide="play"></i>Փորձել'}</button>
+      ${o.sos ? '<span class="lock" title="SOS-ը չի անջատվում"><i data-lucide="lock"></i>Միշտ միացված</span>' : `<span class="switch${o.off ? '' : ' on'}" role="switch" aria-checked="${!o.off}" aria-label="${name}"><i class="t"></i>${o.off ? 'Անջատ' : 'Միաց'}</span>`}</div>`
+  const pop = (playing) => `<div class="sndpop" role="dialog" aria-label="Ձայներ" data-overlay>
+      <div class="h"><i data-lucide="volume-2"></i><b>Ձայներ</b><span class="faint" style="font:var(--c-small)">միայն ձեզ համար</span><span class="end"><button class="btn ghost icon s" aria-label="Փակել (Esc)"><i data-lucide="x"></i></button></span></div>
+      ${snd('siren', 'SOS', 'Կրկնվում է մինչև «Լուծված է»', { sos: 1 })}
+      ${snd('user-x', 'Վարորդ չկա', 'Անջատելիս՝ 30 րոպեով կամ մինչև դուրս գալը', { playing })}
+      ${snd('circle-x', 'Վարորդը չեղարկեց', 'Մեկ անգամ')}
+      ${snd('bell-plus', 'Նոր պատվեր հավելվածից', 'Մեկ անգամ · չնշանակված տող', { off: 1 })}
+      ${snd('star-off', 'Ցածր գնահատական', 'Մեկ անգամ')}
+      <div class="ft"><span class="faint">Ձայնը չի լսվո՞ւմ։ Ստուգեք համակարգչի ձայնը, հետո «Փորձել»։</span><button class="btn secondary s"><i data-lucide="speaker"></i>Փորձել բոլորը</button></div></div>`
+  if (ST === '' || ST === 'test') {
+    vol.outerHTML = `<button class="mutebtn" aria-label="Ձայներ · 1 անջատված" aria-expanded="true" style="outline:2px solid var(--focus-ring);outline-offset:1px"><i data-lucide="volume-1"></i><span class="num">1</span> անջատ</button>`
+    document.getElementById('screen').insertAdjacentHTML('beforeend', pop(ST === 'test'))
+  }
+  if (ST === 'muted') {
+    vol.outerHTML = `<button class="mutebtn" aria-label="Ձայներ · 2 անջատված"><i data-lucide="volume-1"></i><span class="num">2</span> անջատ</button>`
+    document.querySelector('.bar').insertAdjacentHTML('afterend', `<div class="mutebar" role="status"><i data-lucide="volume-x"></i><span class="grow">Ձայնն անջատված է՝ <b>Նոր պատվեր հավելվածից</b>, <b>Վարորդը չեղարկեց</b> · անջատել էիք երեկ, 23:04</span>
+      <button class="btn secondary s">Միացնել բոլորը</button><button class="btn ghost s">Թողնել այսպես</button></div>`)
+    document.getElementById('main').classList.add('has-top')
+  }
+
+  /* ── Queue ── */
+  const acts = {
+    ...ACTS,
+    /* UX2-6: never an ellipsised button. The force label is the short «Վիճակ…» (full name in aria-label); the line wraps. */
+    nd: '<button class="btn secondary xs">Նշանակել <span class="kbd">A</span></button><button class="btn secondary xs">Ուղարկել որոնման</button><button class="btn secondary xs" aria-label="Փոխել վիճակը…">Վիճակ…</button>',
+    dc: '<button class="btn secondary xs">Նշանակել <span class="kbd">A</span></button><button class="btn secondary xs">Ուղարկել որոնման</button>',
+    ack: '<button class="btn secondary xs">Նշանակել ուրիշին</button><button class="btn secondary xs" aria-label="Փոխել վիճակը…">Վիճակ…</button>',
+    rt: '<button class="btn secondary xs">Բացել</button><button class="btn ghost xs">Լուծված է</button>',
+    sos: '<button class="btn secondary xs">Քարտեզում</button><button class="btn secondary xs">Բացել</button>',
+  }
+  const p = (a, ph, why, age, k, extra = {}) => ({ a, ph, why, age, late: 1, acts: k, ...extra })
+  const sosRows = [p(ECO.RIDE.pickup, ECO.RIDE.rider.phone, 'SOS · ուղևոր · Արամ Պ. · 01 ET 001', '00:41', 'sos', { sos: 1 }), p('Թումանյան 21', '098 23-55-90', 'SOS · վարորդ · Սուրեն Մ. · 22 OU 447', '00:12', 'sos', { sos: 1 })]
+  const groups = [
+    { k: 'nd', ic: 'user-x', name: 'Վարորդ չկա', rows: [p('Ծովակալ Իսակովի պող. 24', '011 00-08-02', 'Վարորդ չկա · 2 ալիք', '33:01', 'nd'), p('Դավթաշեն 3-րդ թաղ. 14', '093 44-10-27', 'Վարորդ չկա · 3 ալիք', '12:40', 'nd'), p('Աջափնյակ, Հալաբյան 2', '077 61-03-55', 'Վարորդ չկա · 1 ալիք', '04:12', 'nd')] },
+    { k: 'dc', ic: 'circle-x', name: 'Վարորդը չեղարկեց', rows: [p('Պուշկինի 15', '093 60-12-48', '«Մեքենան անսարք է» · Էդգար Պ.', '01:18', 'dc'), p('Սարյան 22', '099 30-71-14', '«Ուղևորը չի պատասխանում» · Հայկ Ս.', '00:55', 'dc')] },
+    { k: 'ack', ic: 'clock-alert', name: 'Չհաստատեց', rows: [p('Հյուսիսային պող. 1', '055 20-44-19', 'Գագիկ Ա. · 30 վրկ', '00:47', 'ack')] },
+    { k: 'rt', ic: 'star-off', name: 'Ցածր գնահատական', rows: [p('Արշակունյաց 2', '096 14-02-71', '★ 2 · «Կոպիտ էր» · Տիգրան Ա.', '2 ժ', 'rt', { late: 0 })] },
+  ]
+  const Q = document.getElementById('queue')
+  const L = LANES()
+  if (ST === 'problems' || ST === 'sos' || ST === 'sos-armed') {
+    const withSos = ST !== 'problems'
+    const all = groups.reduce((n, g) => n + g.rows.length, 0) + (withSos ? 2 : 0)
+    const grp = (g, cls = '') => `<div class="pgrp ${cls}" role="heading" aria-level="3"><i data-lucide="${g.ic}"></i>${g.name} <span class="c num">${g.rows.length}</span>${g.end ? `<span class="end">${g.end}</span>` : ''}</div>${g.rows.map((r) => qrow(r, acts)).join('')}`
+    const prob = `<div class="pl-cap l-problems" role="region" aria-label="Խնդիրներ, ${all}"><div class="lane-h"><i data-lucide="circle-alert"></i>Խնդիրներ <span class="c num">${all}</span><span class="end">սեփական scroll · ≤ 45 %</span></div>
+      ${withSos ? grp({ ic: 'siren', name: 'SOS', rows: sosRows, end: 'միշտ առաջինը' }, 'sos') : ''}${groups.map((g) => grp(g)).join('')}</div>`
+    Q.innerHTML = prob + `<div class="rest">${L.map((x) => lane(x, ACTS)).join('')}</div>`
+  } else {
+    Q.innerHTML = `<div class="rest">${lane({ k: 'problems', ic: 'circle-alert', name: 'Խնդիրներ', rows: [groups[0].rows[0]] }, acts)}${L.map((x) => lane(x, ACTS)).join('')}</div>`
+  }
+
+  /* ── SOS strips (UX2-9): one per open SOS, newest on top; two-step resolve; where the car is now. ── */
+  if (ST === 'sos' || ST === 'sos-armed') {
+    document.getElementById('clock').textContent = '9:48'
+    const strip = (o) => `<section class="sos${o.second ? ' second' : ''}" role="alert" aria-label="SOS · ${o.name}">
+      <span class="ic"><i data-lucide="siren"></i></span>
+      <div class="t"><span class="l1"><b>SOS · ${o.name}</b><span class="cnt">${o.n}/2</span><span>${o.who} · <span class="mono">${o.at}</span></span>${o.second ? '' : '<span class="snd"><i data-lucide="volume-2"></i>ձայնը կրկնվում է</span>'}</span>
+        <span class="l2"><a class="rid" href="#">#R-${o.ride}</a>·<i data-lucide="car"></i>${o.drv}<span class="plate">${o.pl}</span>·<i data-lucide="navigation"></i><b>${o.where}</b><span class="fix">· դիրքը՝ ${o.fix} առաջ</span>·<i data-lucide="phone"></i><span class="ph">${o.ph}</span><button class="btn copy" aria-label="Պատճենել ${o.ph}"><i data-lucide="copy"></i></button></span></div>
+      <div class="acts"><button class="btn"><i data-lucide="map-pin"></i>Քարտեզում</button><button class="btn"><i data-lucide="phone"></i>Զանգել</button>
+        ${o.armed ? '<button class="btn armed" aria-describedby="arm-h">Հաստատել · լուծված <span class="kbd" style="color:inherit">↵</span></button>' : '<button class="btn go">Լուծված է…</button>'}</div></section>`
+    document.querySelector('.bar').insertAdjacentHTML('afterend', `<div class="soswrap">
+      ${strip({ n: 1, name: 'Սուրեն Մ.', who: 'վարորդը սեղմեց SOS', at: '9:48', ride: '2421', drv: 'Սուրեն Մ.', pl: '22 OU 447', where: 'Թումանյան 21-ի մոտ', fix: '3 վրկ', ph: '098 23-55-90', armed: ST === 'sos-armed' })}
+      ${strip({ n: 2, second: 1, name: 'Աննա', who: 'ուղևորը սեղմեց SOS', at: '9:47', ride: '2417', drv: 'Արամ Պ.', pl: '01 ET 001', where: 'Մաշտոցի պող. 18', fix: '4 վրկ', ph: '091 23-45-67' })}
+      ${ST === 'sos-armed' ? '<p class="fnote" id="arm-h" style="margin:0 0 0 12px"><i data-lucide="info"></i>Երկրորդ սեղմումը կամ Enter՝ հաստատում է, Esc կամ 4 վրկ՝ հետ է բերում։ Ձայնը կանգնում է միայն հաստատելուց հետո։</p>' : ''}</div>`)
+    document.getElementById('main').classList.add('has-sos2')
+  }
+
+  specNotes(`<h3>Ձայներ (UX2-4, S-5)</h3><ul>
+    <li>Ձայնը անջատվում է <b>ըստ իրադարձության</b>, ոչ ամբողջությամբ։ SOS-ը չի անջատվում (կողպեք + «Միշտ միացված»)։ «Վարորդ չկա»-ն անջատվում է 30 րոպեով կամ մինչև դուրս գալը։ Մյուսները՝ մինչև ձեռքով միացնելը։</li>
+    <li>Ամեն տողի «Փորձել»-ը նվագում է իր ձայնը (մեկ անգամ). տողը ցույց է տալիս հավասարարի նշան, որպեսզի պարզ լինի որն է հնչում։</li>
+    <li>Ձայնի կոճակը վերևի գծում՝ եթե ինչ-որ բան անջատված է, դառնում է amber «<b>2</b> անջատ» (գույն + թիվ + բառ)։</li>
+    <li>Մուտք գործելիս, եթե ինչ-որ բան անջատված է, աշխատանքային դաշտի վրա հանգիստ տող է. ինչն է անջատված, երբ, «Միացնել բոլորը»։ Մոդալ չէ, ֆոկուսը չի վերցնում։</li></ul>
+    <h3>SOS (UX2-9)</h3><ul>
+    <li>Մեկ շերտ յուրաքանչյուր բաց SOS-ի համար, նորը վերևում (առաջինը՝ լրիվ կարմիր, մյուսները՝ մեկ աստիճան մեղմ)։ «1/2» ցուցիչը ասում է քանիսն են։ 3-ից ավելի՝ երրորդ տողը «+N SOS» և բացում է խնդիրների SOS խումբը։</li>
+    <li>Տեղը՝ մեքենայի <b>հիմիկվա</b> դիրքը (ոչ թե պատվերի երթուղին) և դրա տարիքը mono-ով («3 վրկ առաջ»)։ «Քարտեզում»-ը կենտրոնացնում է քարտեզը մեքենայի վրա և ցույց է տալիս վերջին 2 րոպեի հետքը։</li>
+    <li>«Լուծված է»-ն երկու քայլ է (ArmButton). առաջին սեղմումը զինում է, երկրորդը կամ Enter-ը հաստատում է, Esc-ը կամ 4 վրկ-ը հետ են բերում։ Դեռ մեկ սեղմում հեռու, ոչ թաքնված (§9.4)։</li>
+    <li>Համարը mono-ով, պատճենելու կոճակով։ «Զանգել»-ը PBX-ով է (click-to-call), ոչ <code>tel:</code>։</li></ul>
+    <h3>Խնդիրների գիծ (UX2-6, UX2-7, S-6)</h3><ul>
+    <li>Խմբավորված ըստ պատճառի՝ SOS (միշտ առաջինը), Վարորդ չկա, Վարորդը չեղարկեց, Չհաստատեց, Ցածր գնահատական։ Խմբի վերնագիրը sticky է և կրում է թիվը։</li>
+    <li>Գիծը ≤ 45 % է՝ իր scroll-ով. Չնշանակված գծից միշտ երևում է ≥ 3 տող (վատագույն դեպք՝ 10 խնդիր 1440×900-ում)։ Սա էջավորում չէ, մեկ ցուցակ է։</li>
+    <li>Գործողությունները միշտ տեսանելի են (§9.8 #5), մեկ տողում, որը փաթաթվում է. կոճակը երբեք «…»-ով չի կտրվում։ «Փոխել վիճակը…»-ը կարճ «Վիճակ…» է, լրիվ անունը՝ aria-label-ում։</li></ul>`)
+  icons()
+
+  /* Strip */
+  document.getElementById('strip').innerHTML = DRIVERS.filter((d) => d.state === 'free' || d.state === 'ride').slice(0, 6).map((d) => {
+    const [tone, word] = DSTATE[d.state]
+    return `<div class="dc"><span class="car s">${carImg(d.tier)}</span><span class="nm">${d.name.split(' ')[0]} ${d.name.split(' ')[1][0]}.</span><span class="pl"><span class="plate">${d.plate}</span></span><span class="st"><span class="pill ${tone}" style="height:20px"><i class="d"></i>${word}</span></span></div>`
+  }).join('')
+
+  /* Map: in an SOS the map shows where each SOS car is NOW, with the age of the fix and a short trail. */
+  const SOSMODE = ST === 'sos' || ST === 'sos-armed'
+  const map = makeMap(document.getElementById('map'), { fit: [[40.172, 44.495], [40.200, 44.528]], padTL: [40, 40], padBR: [40, 24], badge: { bottom: '12px', right: '12px' } })
+  DRIVERS.forEach((d, i) => {
+    if (SOSMODE && (d.plate === '01 ET 001' || d.plate === '22 OU 447')) return
+    const fill = d.state === 'free' ? 'var(--brand)' : d.state === 'ride' ? 'var(--car-top)' : 'var(--ink-faint)'
+    htmlMarker(map, d.ll, `<div class="mk-car ${d.state}">${carTop((i * 47) % 360, fill)}</div>`, [40, 40])
+  })
+  if (SOSMODE) {
+    const P = ROUTES.pickupToDrop.pts
+    ;[.05, .1, .15].forEach((f) => htmlMarker(map, STOPRIDE.at(f), '<div class="mk-trail"></div>', [8, 8]))
+    htmlMarker(map, STOPRIDE.at(.2), '<div class="mk-live"><div class="mk-sos">SOS</div><span class="age">2417 · 4 վրկ</span></div>', [28, 28])
+    htmlMarker(map, [40.1885, 44.5150], '<div class="mk-live"><div class="mk-sos">SOS</div><span class="age">2421 · 3 վրկ</span></div>', [28, 28])
+  }
+</script>
+</body>
+</html>

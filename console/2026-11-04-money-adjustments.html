@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money adjustments</title>
+<link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="2026-11-04-review.css">
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../kit.js"></script>
+<script src="console.js"></script>
+<script src="2026-11-04-review.js"></script>
+<style>
+  /* FEAT-14 (HOLE-4 debt with no way out, HOLE-9 fare correction): ONE audited place for every manual money change, under
+     its own permission. Master–detail: the journal of adjustments on the left, the form (or the selected record) docked on
+     the right — never a modal, so a dispatcher on a call can leave it half-done. Every change needs a reason, and is final
+     only on the second press (ArmButton). Money is mono, signed, right-aligned. */
+  .content { grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: minmax(0, 1fr); }
+  .dock { display: flex; flex-direction: column; }
+  .dock .scroll-y { flex: 1; min-height: 0; padding-bottom: 12px; }
+  .dock .sec { padding: 12px var(--inset) 0; display: flex; flex-direction: column; gap: 10px; }
+  .dock .seg { display: flex; } .dock .seg button { flex: 1; justify-content: center; }
+  .debts { display: flex; flex-direction: column; border-radius: var(--r-ctl); box-shadow: inset 0 0 0 1px var(--line-soft); }
+  .debts label { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 40px; padding: 4px 10px; border-top: 1px solid var(--line-soft); font: var(--c-body); }
+  .debts label:first-child { border-top: 0; }
+  .debts .t { display: flex; flex-direction: column; min-width: 0; } .debts .t span { font: var(--c-small); color: var(--ink-muted); }
+  .eff { border-radius: var(--r-ctl); background: var(--surface-alt); padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px 8px; align-items: baseline; font: var(--c-body); }
+  .eff .h { grid-column: 1 / -1; font: var(--c-label); color: var(--ink-muted); }
+  .eff .o { font: 400 12px/16px var(--mono); color: var(--ink-faint); text-align: right; }
+  .eff .n { font: 500 13px/18px var(--mono); text-align: right; white-space: nowrap; }
+  .eff svg { width: 12px; height: 12px; color: var(--ink-faint); }
+  .ft2 { display: flex; gap: 8px; padding: 12px var(--inset); border-top: 1px solid var(--line-soft); flex: none; flex-wrap: wrap; }
+  .ft2 .btn.danger-fill, .ft2 .btn.primary { flex: 1; }
+  .tbl td.why { white-space: nowrap; }
+  .tbl .tag2 { display: inline-flex; align-items: center; gap: 4px; }
+  .tbl .tag2 svg { width: 14px; height: 14px; color: var(--ink-faint); }
+  .tbl tr.new td { background: var(--brand-tint); }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line-soft); }
+  .kpis div { padding: 10px var(--inset); border-left: 1px solid var(--line-soft); display: flex; flex-direction: column; }
+  .kpis div:first-child { border-left: 0; }
+  .kpis b { font: 600 18px/24px var(--mono); } .kpis span { font: var(--c-small); color: var(--ink-muted); }
+  .q-ask { outline: 1px dashed var(--info); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="main">
+    <header class="bar"><h1>Ճշգրտումներ</h1><span class="crumb">Ֆինանսներ · գումարային ճշգրտումներ</span><div class="live"></div></header>
+    <div class="content">
+      <section class="card" aria-label="Ճշգրտումների մատյան">
+        <div class="filters"><div class="seg"><button class="on">Բոլորը</button><button>Պարտքի զիջում</button><button>Կանխիկ ստացված</button><button>Գնի ճշգրտում</button></div>
+          <span class="chip">Նոյեմբեր<i data-lucide="chevron-down"></i></span><span class="grow"></span>
+          <button class="btn primary" id="newbtn"><i data-lucide="plus"></i>Նոր ճշգրտում</button></div>
+        <div class="kpis" id="kpis"></div>
+        <div class="scroll-y grow" id="list"></div>
+      </section>
+      <aside class="card dock" aria-label="Ճշգրտում" id="dock"></aside>
+    </div>
+  </div>
+</div>
+<script>
+  shell('customers')
+  /* A new rail item under Ֆինանսներ, after Ուղևորներ: «Ճշգրտումներ» — shown only to roles with money.adjust or money.read. */
+  const cust = document.querySelector('.nav a[href^="customer.html"]')
+  cust.classList.remove('on')
+  cust.insertAdjacentHTML('afterend', `<a class="on" aria-current="page" href="#"><i data-lucide="scale"></i><span>Ճշգրտումներ</span></a>`)
+  const ST = mockStates([
+    ['', 'Մատյան · ընտրված գրառում'],
+    ['waive', 'Նոր · պարտքի զիջում'],
+    ['cash', 'Նոր · պարտքը ստացվել է կանխիկ'],
+    ['fare', 'Նոր · գնի ճշգրտում (Դ-0143-ից)'],
+    ['armed', 'Հաստատում · երկրորդ սեղմում'],
+    ['done', 'Պահպանված'],
+    ['readonly', 'Առանց money.adjust իրավունքի'],
+    ['empty', 'Դատարկ ամիս'],
+    ['error', 'Սխալ · չպահպանվեց'],
+  ])
+  const RO = ST === 'readonly'
+  if (RO) document.getElementById('newbtn').remove()
+  const kind = { waive: ['hand-coins', 'Պարտքի զիջում'], cash: ['banknote', 'Կանխիկ ստացված'], fare: ['pencil-ruler', 'Գնի ճշգրտում'] }
+  const rows = [
+    ['3 նոյ. 18:20', 'fare', 'Գոռ Մ. · <span class="mono">#R-2361</span>', -800, 'Վարորդը ուշ ավարտեց · Դ-0131', 'Անի Դ.', 'Նոր կտրոն'],
+    ['3 նոյ. 12:05', 'waive', 'Լուսինե Ա. · <span class="mono">094 31-22-80</span>', -500, 'Չեղարկման վճար · վարորդը 12 ր ուշացավ', 'Մարիամ Հ.', '—'],
+    ['2 նոյ. 16:40', 'cash', 'Արսեն Թ. · <span class="mono">077 18-44-02</span>', -1122, 'Վճարեց օֆիսում · անդորրագիր 0412', 'Անի Դ.', '—'],
+    ['1 նոյ. 09:15', 'fare', 'Աննա Հ. · <span class="mono">#R-2290</span>', -300, 'Սխալ սակագին՝ Comfort-ի փոխարեն City', 'Սոնա Ա.', 'Նոր կտրոն'],
+  ]
+  const L = document.getElementById('list'), Dk = document.getElementById('dock')
+  const table = (extra) => `<table class="tbl"><colgroup><col style="width:120px"><col style="width:150px"><col style="width:200px"><col style="width:96px"><col><col style="width:96px"><col style="width:96px"></colgroup>
+    <thead><tr><th>Երբ</th><th>Տեսակ</th><th>Ում</th><th style="text-align:right">Գումար</th><th>Պատճառ</th><th>Ով</th><th>Կտրոն</th></tr></thead><tbody>
+    ${(extra || []).concat(rows).map((r, k) => `<tr class="${r[7] || ''}${k === 0 && ST === '' ? ' on' : ''}"><td class="mono">${r[0]}</td><td><span class="tag2"><i data-lucide="${kind[r[1]][0]}"></i>${kind[r[1]][1]}</span></td><td>${r[2]}</td><td class="amt">${amd(r[3])}</td><td class="why" title="${r[4]}">${r[4]}</td><td>${r[5]}</td><td class="faint">${r[6]}</td></tr>`).join('')}</tbody></table>`
+  const kpis = (a, b, c) => `<div><b>${a}</b><span>ճշգրտում այս ամիս</span></div><div><b>${b}</b><span>զիջված պարտք</span></div><div><b>${c}</b><span>գնի իջեցում</span></div>`
+  document.getElementById('kpis').innerHTML = ST === 'empty' ? kpis('0', amd(0), amd(0)) : kpis('4', amd(500), amd(1100))
+
+  /* ── The form ── */
+  const head = (t, sub) => `<div class="card-h"><h2>${t}</h2>${sub ? `<span class="sub">${sub}</span>` : ''}<span class="end"><button class="btn ghost icon s" aria-label="Փակել (Esc)"><i data-lucide="x"></i></button></span></div>`
+  const seg = (on) => `<div class="seg" role="radiogroup" aria-label="Տեսակ">${['waive', 'cash', 'fare'].map((k) => `<button class="${k === on ? 'on' : ''}" role="radio" aria-checked="${k === on}">${kind[k][1]}</button>`).join('')}</div>`
+  const reason = (v, o = {}) => `<div><label class="label">Պատճառ <span class="req">· պարտադիր</span></label>
+      <div class="input l" style="margin-bottom:6px"><i data-lucide="list"></i><span class="val">${o.pick || 'Ընտրեք պատճառը'}</span><i data-lucide="chevron-down"></i></div>
+      <div class="input textarea2${o.err ? ' err' : ''}"${o.err ? ' aria-invalid="true" aria-describedby="e-why"' : ''}><span class="val${v ? '' : ' ph'}" style="white-space:normal">${v || 'Գրեք մանրամասն. ինչ, ով ասաց, ինչ ստուգեցիք'}</span></div>
+      ${o.err ? '<p class="ferr" id="e-why"><i data-lucide="circle-alert"></i>Գրեք պատճառը (առնվազն 10 նիշ)՝ առանց դրա ճշգրտումը չի պահպանվում</p>' : ''}</div>`
+  const who = `<div><label class="label">Ուղևոր</label><div class="input l"><i data-lucide="phone"></i><span class="val mono">091 23-45-67</span><i data-lucide="circle-check" style="color:var(--ok)"></i></div>
+      <p class="fnote"><i data-lucide="user"></i>Աննա Հակոբյան · պարտք՝ <b class="mono" style="color:var(--ink)">${amd(1622)}</b> · հաշվի ջնջումն արգելափակված է պարտքի պատճառով</p></div>`
+  const debts = (sel) => `<div><label class="label">Որ պարտքը</label><div class="debts">
+      <label><span class="check${sel.includes(0) ? ' on' : ''}"><i class="b"></i></span><span class="t">Չեղարկման վճար · <span class="mono">#R-2350</span><span>2 նոյ., 19:02 · վարորդը սպասեց 6 ր</span></span><span class="amt">${amd(500)}</span></label>
+      <label><span class="check${sel.includes(1) ? ' on' : ''}"><i class="b"></i></span><span class="t">Չվճարված քարտ · <span class="mono">#R-2341</span><span>1 նոյ., 22:15 · քարտը մերժվեց, 1 ր անց</span></span><span class="amt">${amd(1122)}</span></label></div></div>`
+  const eff = (lines, h = 'Ինչ կփոխվի') => `<div class="eff" role="status" aria-live="polite"><span class="h">${h}</span>${lines.map(([k, o, n]) => `<span>${k}</span><span class="o">${o}</span><i data-lucide="arrow-right"></i><span class="n">${n}</span>`).join('')}</div>`
+  const ft = (label, o = {}) => `<div class="ft2">${o.note || ''}${o.armed
+      ? `<button class="btn danger-fill" aria-describedby="arm">Հաստատել · ${label} <span class="kbd" style="color:inherit">↵</span></button><button class="btn secondary">Հետ <span class="kbd">Esc</span></button><p class="fnote" id="arm" style="width:100%;margin:0"><i data-lucide="info"></i>Երկրորդ սեղմում կամ Enter՝ պահպանել։ Esc կամ 4 վրկ՝ չեղարկել։ Հետո փոխել չի լինի, միայն նոր ճշգրտումով։</p>`
+      : `<button class="btn primary"${o.dis ? ' disabled style="opacity:.55"' : ''}>${label}…</button><button class="btn secondary">Չեղարկել</button>`}</div>`
+
+  if (ST === 'empty') {
+    L.innerHTML = `<div class="empty"><span class="big"><i data-lucide="scale"></i></span><b>Նոյեմբերին ճշգրտում չի եղել</b><span>Ամեն պարտքի զիջում, կանխիկ ստացված պարտք և գնի ճշգրտում գրանցվում է այստեղ՝ պատճառով և կատարողով</span></div>`
+    Dk.innerHTML = `<div class="empty"><span>Ընտրեք գրառում կամ սկսեք «Նոր ճշգրտում»</span></div>`
+  } else {
+    L.innerHTML = table(ST === 'done' ? [['4 նոյ. 10:31', 'waive', 'Աննա Հ. · <span class="mono">091 23-45-67</span>', -500, 'Չեղարկման վճար · վարորդը սպասեց, բայց ուղևորը չէր տեսնում մեքենան', 'Անի Դ.', '—', 'new']] : [])
+  }
+
+  if (ST === '' || ST === 'readonly') {
+    Dk.innerHTML = head('Գնի ճշգրտում', '<span class="mono">#ADJ-0088</span>') + `<div class="scroll-y">
+      ${RO ? '<div class="sec"><div class="notice amber"><i data-lucide="lock"></i><span>Դուք կարող եք դիտել մատյանը, բայց ճշգրտում անել չեք կարող. պետք է <span class="mono">money.adjust</span> իրավունք (Կառավարում → Դերեր)։</span></div></div>' : ''}
+      <div class="blk"><h3>Ինչ փոխվեց</h3><dl class="dl" style="margin-top:8px"><dt>Պատվեր</dt><dd class="mono">#R-2361 · Գոռ Մ.</dd><dt>Գինը</dt><dd class="mono">2 100 ֏ → 1 300 ֏</dd><dt>Վարորդ</dt><dd>Կարեն Մ. · Գործընկեր</dd><dt>Միջնորդավճար</dt><dd class="mono">315 ֏ → 195 ֏</dd><dt>Կտրոն</dt><dd>Նոր կտրոն՝ <span class="mono">RI-8K2L41M</span></dd></dl></div>
+      <div class="blk"><h3>Պատճառ</h3><p style="margin-top:6px">Վարորդը ուշ ավարտեց · «Տեղ հասանք 21:10-ին, պատվերը ավարտվեց 21:19-ին», GPS-ով հաստատված։ Դիմում Դ-0131։</p></div>
+      <div class="blk"><h3>Մատյան</h3><div class="tl" style="margin-top:6px"><div class="tl-i ok"><span class="d"></span><span class="t"><b>Ստեղծեց Անի Դավթյան</b><span>Դիսպետչեր · money.adjust</span></span><time>3 նոյ. 18:20</time></div><div class="tl-i ok"><span class="d"></span><span class="t"><b>Ledger · ճշգրտման գրառում</b><span>Հավասարակշռված, տող՝ <span class="mono">LT-55120</span></span></span><time>18:20</time></div></div></div></div>`
+  } else if (ST === 'waive' || ST === 'armed' || ST === 'error') {
+    Dk.innerHTML = head('Նոր ճշգրտում') + `<div class="scroll-y"><div class="sec">${seg('waive')}${who}${debts([0])}
+      ${reason(ST === 'error' ? '' : 'Վարորդը սպասեց, բայց ուղևորը չէր տեսնում մեքենան · զանգեց օֆիս 2 նոյ. 19:10', { pick: 'Ընկերության սխալ', err: ST === 'error' })}
+      ${eff([['Ուղևորի պարտքը', amd(1622), amd(1122)], ['Ledger', '—', 'debt_waiver · ' + amd(500)]])}
+      <p class="fnote"><i data-lucide="info"></i>Զիջումը փակում է միայն պարտքը. վարորդի կամ գործընկերոջ եկամուտը չի փոխվում (չեղարկման վճարը նրանցը չէր)։</p></div></div>
+      ${ST === 'error' ? `<div class="sec"><div class="notice amber" role="status"><i data-lucide="circle-alert"></i><span>Պատճառը գրված չէ․ ճշգրտումը չպահպանվեց։</span></div></div>` : ''}
+      ${ft(`Զիջել ${amd(500)}`, { armed: ST === 'armed' })}`
+  } else if (ST === 'cash') {
+    Dk.innerHTML = head('Նոր ճշգրտում') + `<div class="scroll-y"><div class="sec">${seg('cash')}${who}${debts([1])}
+      <div class="two" style="grid-template-columns:1fr 1fr"><div><label class="label">Ստացավ</label><div class="input l"><span class="val">Անի Դավթյան · օֆիս</span><i data-lucide="chevron-down"></i></div></div><div><label class="label">Անդորրագիր <span class="faint" style="font-weight:400">· ոչ պարտադիր</span></label><div class="input l"><span class="val mono">0419</span></div></div></div>
+      ${reason('Ուղևորը եկավ օֆիս և վճարեց կանխիկ', { pick: 'Վճարվեց օֆիսում' })}
+      ${eff([['Ուղևորի պարտքը', amd(1622), amd(500)], ['Օֆիսի դրամարկղ', '—', '+' + amd(1122)], ['Ledger', '—', 'debt_payment · cash']])}</div></div>${ft(`Գրանցել ${amd(1122)}`)}`
+  } else if (ST === 'fare') {
+    Dk.innerHTML = head('Նոր ճշգրտում', 'Դ-0143-ից') + `<div class="scroll-y"><div class="sec">${seg('fare')}
+      <div><label class="label">Պատվեր</label><div class="input l"><i data-lucide="hash"></i><span class="val mono">R-2377</span><i data-lucide="circle-check" style="color:var(--ok)"></i></div>
+        <p class="fnote"><i data-lucide="car"></i>Գոռ Մ. · Կարեն Մ. (Գործընկեր) · Կանխիկ · 5,8 կմ գնահատված, 11,2 կմ հաշվիչով</p></div>
+      <div class="two" style="grid-template-columns:1fr 1fr"><div><label class="label">Եղել է</label><div class="input l ro"><span class="val mono">2 400 ֏</span><i data-lucide="lock"></i></div></div><div><label class="label">Նոր գին</label><div class="input l focus"><span class="val mono">1 400<span class="caret"></span></span><span class="faint">֏</span></div></div></div>
+      ${reason('Վարորդը 8 ր չավարտեց պատվերը նպատակակետում · GPS-ով հաստատված', { pick: 'Վարորդը ուշ ավարտեց' })}
+      ${eff([['Ուղևորի վճարը', amd(2400), amd(1400)], ['Գործընկերոջ միջնորդավճար', amd(360), amd(210)], ['Կարենի եկամուտ', amd(2040), amd(1190)], ['Կտրոն', 'RI-7F…', 'նոր կտրոն']])}
+      <div class="notice blue q-ask"><i data-lucide="circle-help"></i><span><b>Հարց սեփականատիրոջը.</b> ուղևորը արդեն վճարել է 2 400 ֏ կանխիկ, իսկ վերադարձ չկա։ 1 000 ֏ տարբերությունը՝ ուղևորի հաշվին որպես զեղչ հաջորդ ուղևորության համար, թե՞ միայն գրանցում։</span></div></div></div>
+      ${ft('Ճշգրտել գինը')}`
+  } else if (ST === 'done') {
+    Dk.innerHTML = head('Պահպանված', '<span class="mono">#ADJ-0092</span>') + `<div class="scroll-y"><div class="sec"><div class="notice neutral" role="status"><i data-lucide="check"></i><span>Պարտքը զիջվեց՝ ${amd(500)}. Աննայի պարտքն այժմ ${amd(1122)} է։ Ուղևորը կտեսնի փոփոխությունը հավելվածում։</span></div>
+      ${eff([['Ուղևորի պարտքը', amd(1622), amd(1122)]], 'Կատարված է')}</div></div><div class="ft2"><button class="btn secondary">Նոր ճշգրտում</button><button class="btn ghost">Բացել ուղևորին</button></div>`
+  }
+
+  specNotes(`<h3>Ինչ է (FEAT-14, HOLE-4, HOLE-9)</h3><ul>
+    <li>Մեկ էջ ամեն ձեռքով արված գումարային փոփոխության համար. <b>պարտքի զիջում</b>, <b>պարտքը ստացվել է կանխիկ</b> (օֆիսում), <b>գնի ճշգրտում</b>։ Վերադարձ (refund) չկա և այստեղ էլ չկա։</li>
+    <li>Առանձին իրավունք <code>money.adjust</code> (API-ում ստուգված)։ <code>money.read</code>-ով՝ միայն մատյանը (amber տող, «Նոր ճշգրտում» չկա)։</li>
+    <li>Rail. «Ֆինանսներ» → «Ճշգրտումներ», «Ուղևորներ»-ից հետո։ Կարելի է բացել նաև ուղևորի քարտից (պարտքի տողից) և դիմումից («Ճշգրտել գինը…»)՝ լցված տվյալներով։</li></ul>
+    <h3>Ձևը</h3><ul><li>Կողքին, ոչ մոդալ։ Պատճառը պարտադիր է՝ ցուցակից + ազատ տեքստ (≥ 10 նիշ)։ Չլրացված պատճառը՝ դաշտի սխալ, ֆոկուս դաշտի վրա։</li>
+    <li>«Ինչ կփոխվի» բլոկը ցույց է տալիս ամեն թիվ, որ կփոխվի (պարտք, միջնորդավճար, վարորդի եկամուտ, կտրոն)՝ հին → նոր, mono։</li>
+    <li>Պահպանումը երկու քայլ է (ArmButton, danger-fill միայն երկրորդ քայլում)։ Պահպանվածը չի խմբագրվում. սխալը ուղղվում է նոր հակառակ ճշգրտումով։</li>
+    <li>Ledger-ում՝ հավասարակշռված ճշգրտման գրառում (A7 pattern), մատյանում՝ ով, երբ, ինչ իրավունքով։ Գնի ճշգրտումը վերաթողարկում է մեր կտրոնը. ՊԵԿ կտրոնի ուղղման կարգը՝ հաշվապահի հետ (բաց հարց)։</li></ul>`)
+  icons()
+</script>
+</body>
+</html>

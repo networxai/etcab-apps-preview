@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>Driver · calls, lost items, offline pre-orders</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="driver.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="mapgl.local.js"></script>
+<script src="kit.js"></script>
+<script src="routes.js"></script>
+<script src="driver.js"></script>
+<script src="2026-11-04-gallery.js"></script>
+<style>
+  /* The PBX rule on the driver side (owner 3 Nov: fleet AND partner drivers never see a rider's number; HOLE-6),
+     FEAT-4's driver half (a lost item the office asks about, an item the driver found, a problem with a ride), and
+     FEAT-11's driver half (the office line in the build; accepted pre-orders readable with no network). */
+  .page { position: absolute; inset: 0; background: var(--ground); }
+  .content { gap: var(--s3); }
+  .row { width: 100%; text-align: left; }
+  .lbl2 { font: var(--t-secondary-strong); color: var(--ink-2); margin-top: var(--s2); }
+  .callsheet { text-align: center; }
+  .callsheet .ring { width: 88px; height: 88px; margin: var(--s4) auto 0; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: var(--on-brand); box-shadow: 0 0 0 12px var(--brand-soft); }
+  .callsheet .ring svg { width: 36px; height: 36px; }
+  .callsheet h2 { font: var(--t-title); margin-top: var(--s5); }
+  .callsheet p { font: var(--t-body); color: var(--ink-2); margin: var(--s2) 0 var(--s3); }
+  .ph-ph { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; outline: 1.5px dashed var(--ink-3); font: var(--t-secondary-strong); color: var(--ink-2); margin-bottom: var(--s5); }
+  .ph-ph svg { width: 16px; height: 16px; }
+  .case { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--e1); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
+  .case .k { font: var(--t-secondary-strong); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .case .t { font: var(--t-title); }
+  .case dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font: var(--t-body); }
+  .case dt { color: var(--ink-2); } .case dd { text-align: right; font-variant-numeric: tabular-nums; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+  .two .btn { height: 56px; }
+  .camtile { height: 96px; border-radius: var(--r-card); background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--hairline); display: flex; align-items: center; justify-content: center; gap: var(--s2); font: var(--t-body-strong); color: var(--ink-2); }
+  .camtile svg { width: 24px; height: 24px; }
+  .chips2 { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .chips2 .chip { height: 48px; padding: 0 var(--s4); font: var(--t-body-strong); }
+  .chips2 .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); box-shadow: none; }
+  /* Offline pre-orders: a plain list that needs nothing from the network. Time leads in its own column. */
+  .offhead { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--warn-soft); font: var(--t-secondary); color: var(--ink); }
+  .offhead svg { width: 20px; height: 20px; color: var(--warn); flex: none; }
+  .offhead b { display: block; font: var(--t-body-strong); }
+  .po { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--e1); padding: var(--s3) var(--s4); display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 2px var(--s3); }
+  .po time { grid-row: 1 / 4; font: 600 22px/28px var(--font); font-variant-numeric: tabular-nums; }
+  .po time small { display: block; font: var(--t-caption); color: var(--ink-2); }
+  .po .a { font: var(--t-headline); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .po .b { font: var(--t-secondary); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
+  .po .b svg { width: 14px; height: 14px; flex: none; }
+  .po .c { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .po .c .p-tag { height: 24px; }
+  .stopsx { position: relative; display: flex; flex-direction: column; gap: var(--s2); }
+  .stopsx .s { display: grid; grid-template-columns: 24px 1fr; gap: var(--s3); align-items: center; font: var(--t-body); }
+  .stopsx .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--ink); font: 600 12px/1 var(--font); }
+  .stopsx .n.a { width: 12px; height: 12px; margin: 0 5px; } .stopsx .n.b { width: 12px; height: 12px; border-radius: 3px; background: var(--ink); margin: 0 5px; }
+  .queued { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-pill); background: var(--surface-2); font: var(--t-caption); white-space: nowrap; }
+  .queued svg { width: 14px; height: 14px; }
+</style>
+</head>
+<body>
+<script>
+  const i = G.i, RD = ECO.RIDE
+  const appbar = (t, ic = 'chevron-left') => `<div class="appbar"><button class="iconbtn" aria-label="Հետ">${i(ic)}</button><span class="t">${t}</span><span class="sp"></span></div>`
+  const row = (ic, t1, t2, tone) => `<button class="row"><span class="ic ${tone || ''}">${i(ic)}</span><span class="txt"><span class="t1">${t1}</span>${t2 ? `<span class="t2">${t2}</span>` : ''}</span>${i('chevron-right', 'class="chev"')}</button>`
+  const pg = (bar, body) => `<div class="page">${bar}<div class="content">${body}</div></div>`
+  const off = `<div class="offstrip" role="status" style="top:112px">${i('cloud-off')}Կապ չկա · ցուցակը հեռախոսում է<span class="tm">08:12</span></div>`
+  const po = (t, d, a, b, stops, tags) => `<div class="po"><time>${t}${d ? `<small>${d}</small>` : ''}</time><span class="a">${a}</span><span class="b">${stops ? `${i('route')}${stops} կանգառ · ` : ''}${i('flag')}${b}</span><span class="c">${tags}</span></div>`
+  const tag = (ic, t, cls = '') => `<span class="p-tag ${cls}">${i(ic)}${t}</span>`
+
+  G.page({
+    title: 'Driver · Calls through the office, lost items, offline pre-orders (FEAT-4, FEAT-11)',
+    sub: 'No rider number on any driver screen (fleet or partner); the office asks about a lost item; a found item; the office line with no network; accepted pre-orders readable offline',
+    themes: ['light', 'dark', 'sun'],
+    spec: `<h3>Զանգեր (PBX)</h3><ul><li>Ուղևորության ընթացքում «Զանգել»-ը բացում է այս թերթը. մեկ 76 px կոճակ, որը հավաքում է ընկերության համարը + ներքին համար։ Ուղևորի համարը չկա ոչ էկրանին, ոչ wire-ում (<code>customerPhone</code>-ը հանվում է <code>driver-app.ts</code>-ից երկու տեսակի վարորդի համար էլ)։</li>
+      <li>Ներքին համարների սխեման՝ սեփականատիրոջ հետ (գծիկավոր շրջանակ)։</li></ul>
+      <h3>Մոռացված իր (FEAT-4)</h3><ul><li>Օֆիսը հարցնում է push-ով և inbox-ով։ Պատասխանը երկու մեծ կոճակ է՝ «Գտա» / «Չկա»՝ միայն կանգնած ժամանակ (parked tier). մեքենան շարժվելիս էկրանը ասում է «Կանգնեք և ստուգեք»։</li>
+      <li>Վարորդը ինքն էլ կարող է հայտնել գտած իրը. լուսանկար (ոչ պարտադիր) + որտեղ էր։ Օֆիսը կապում է ուղևորին, վարորդը ուղևորի համարը չի ստանում։</li></ul>
+      <h3>Առանց ցանցի (FEAT-11)</h3><ul><li>Ընդունված նախնական պատվերները պահվում են հեռախոսում (ժամ, հասցեներ, կանգառներ, ուղևորի անուն, սակագին, վճարում, մեկնաբանություն)։ Ուղևորի համար՝ ոչ։</li>
+      <li>«Զանգել օֆիս»-ը աշխատում է առանց ինտերնետի (սովորական զանգ)։ «Ճանապարհին եմ»-ը առանց կապի հերթագրվում է outbox-ում (§10.7) և ուղարկվում կապի դեպքում։</li></ul>`,
+    states: [
+      { id: 'call', group: 'Calls (PBX)', label: 'Call the rider · through the company', note: 'One 76 px primary. The rider\'s number is never on screen or on the wire; the call shows the company line on the rider\'s phone',
+        html: () => `<div class="map" id="map" data-overlay aria-hidden="true"></div><div class="scrim"></div>
+          <section class="sheet top callsheet" role="dialog" aria-label="Զանգ ուղևորին"><div class="grabber"></div>
+            <span class="ring">${i('phone-call')}</span><h2>Զանգ Աննային</h2><p>Կզանգենք Eco Taxi-ի համարով։ Ուղևորը ձեր համարը չի տեսնի, դուք՝ իրենը։</p>
+            <span class="ph-ph">${i('hash')}Ներքին համար՝ սխեման քննարկվում է</span>
+            <button class="go">${i('phone')}Զանգել</button><button class="btn-text" style="margin-top:var(--s2)">Հետ</button></section>`,
+        map: (s) => { const P = ROUTES.pickupToDrop.pts; const m = makeMap(s.querySelector('#map'), { fit: P, padTL: [40, 100], padBR: [40, 460], badge: { top: '110px', left: '16px' } }); drawRoute(m, P, { weight: 5 }) } },
+      { id: 'lost-ask', group: 'Lost item', label: 'Office asks: did the rider leave something?', note: 'Push + inbox. Parked: two 56 px answers side by side (allowed only when the car stands; at speed the card says «Կանգնեք և ստուգեք» and shows no buttons)',
+        html: () => pg(appbar('Ծանուցում'), `<div class="case"><span class="k">Օֆիսից · Դիմում Դ-0142 · 9:15</span><span class="t">Ուղևորը մոռացել է իր</span>
+            <dl><dt>Ինչ</dt><dd>Սև կաշվե պայուսակ</dd><dt>Որտեղ</dt><dd>Հետևի նստատեղ</dd><dt>Ուղևորություն</dt><dd>Երեկ, 22:40 · #R-2389</dd><dt>Երթուղի</dt><dd>Մաշտոցի 37 → Կոմիտասի 22</dd></dl></div>
+          <div class="notice">${i('hand')}<div><b>Ստուգեք, երբ կանգնած եք</b>Ուղևորի հետ կապվում է օֆիսը</div></div>
+          <div class="grow"></div>
+          <div class="two"><button class="btn btn-line">${i('x')}Չկա</button><button class="btn btn-brand">${i('check')}Գտա</button></div>
+          <button class="btn-text">${i('headset')}Զանգել օֆիս</button>`) },
+      { id: 'lost-found', group: 'Lost item', label: 'Found · what next', note: 'After «Գտա»: one instruction from the office. Where to hand it in is set by the office per case',
+        html: () => pg(appbar('Դիմում Դ-0142'), `<div class="ptitle" style="white-space:normal">Շնորհակալություն</div>
+          <div class="notice ok">${i('package-check')}<div><b>Հանձնեք օֆիսին</b>Արշակունյաց 34 · այսօր մինչև 20:00 · ասեք դիմումի համարը</div></div>
+          <div class="notice">${i('info')}<div><b>Ուղևորին մի զանգեք</b>Օֆիսն արդեն տեղեկացրել է նրան</div></div>
+          <div class="grow"></div><button class="btn btn-brand">Լավ</button>`) },
+      { id: 'issue', group: 'Report', label: 'Report a problem with a ride', note: 'From Earnings → a ride, or Inbox. The driver\'s categories differ from the rider\'s',
+        html: () => pg(appbar('Խնդիր պատվերի հետ', 'x'), `<div class="case" style="padding:var(--s3) var(--s4)"><span class="k">Երեկ, 22:40 · #R-2389 · 1 100 ֏</span><span style="font:var(--t-body)">Մաշտոցի 37 → Կոմիտասի 22</span></div>
+          <div class="group">${row('briefcase', 'Ուղևորը մոռացել է իր', 'Գտա մեքենայում')}${row('user-x', 'Ուղևորի վարքը', '')}${row('car', 'Վնաս մեքենային', '')}${row('banknote', 'Վճարման խնդիր', 'Կանխիկ, NFC')}${row('message-square', 'Այլ', '')}</div>`) },
+      { id: 'found-form', group: 'Report', label: 'I found an item', note: 'A photo is optional and helps the office match the rider\'s description; the rider never gets the driver\'s number',
+        html: () => pg(appbar('Գտա իր', 'x'), `<div class="lbl2">Ի՞նչ եք գտել</div><div class="chips2">${['Հեռախոս', 'Պայուսակ', 'Բանալիներ', 'Դրամապանակ', 'Այլ'].map((x) => `<button class="chip" aria-pressed="${x === 'Հեռախոս'}">${x}</button>`).join('')}</div>
+          <div class="camtile">${i('camera')}Լուսանկարել (ոչ պարտադիր)</div>
+          <div class="lbl2">Որտե՞ղ էր</div><div class="chips2">${['Հետևում', 'Առջևում', 'Բեռնախցիկում'].map((x, k) => `<button class="chip" aria-pressed="${!k}">${x}</button>`).join('')}</div>
+          <div class="grow"></div><button class="btn btn-brand">Ուղարկել օֆիսին</button>`) },
+      { id: 'offline-list', group: 'Outage kit', label: 'Offline · my pre-orders', note: 'FEAT-11. No network: the accepted pre-orders are read from the phone, with the time of the last sync. Rider\'s first name only; stops counted; the office is one tap (a normal call needs no internet)',
+        html: () => pg(appbar('Նախնական պատվերներ') + off, `<div style="height:52px;flex:none"></div>
+          ${po('11:30', '', 'Կոմիտասի պող. 49', 'Հանրապետության հրապարակ', 2, tag('user', 'Աննա') + tag('banknote', 'Կանխիկ'))}
+          ${po('07:40', 'Վաղը', 'Բաղրամյան պող. 24', 'Զվարթնոց', 0, tag('user', 'Արմեն') + tag('plane', 'Ֆիքսված · 4 500 ֏', 'brand'))}
+          ${po('09:15', 'Կիր', 'Սարյան 12', 'Էջմիածին, Մայր տաճար', 1, tag('user', 'Լիլիթ') + tag('building-2', 'Ընկերություն'))}
+          <div class="grow"></div><button class="btn btn-line">${i('headset')}Զանգել օֆիս · ${G.OFFICE}</button>`) },
+      { id: 'offline-detail', group: 'Outage kit', label: 'Offline · one pre-order', note: 'Everything needed to do the job without a network. «Ճանապարհին եմ» is queued (§10.7 outbox) and sent when the network returns; the button says so',
+        html: () => pg(appbar('Այսօր, 11:30') + off, `<div style="height:52px;flex:none"></div>
+          <div class="case"><span class="k">#B-0912 · Eco City · Կանխիկ · ≈1 600 ֏</span>
+            <div class="stopsx"><div class="s"><span class="n a"></span>Կոմիտասի պող. 49</div><div class="s"><span class="n">1</span>Մանկական այգի, Թումանյան 3</div><div class="s"><span class="n">2</span>Ակադեմիա, Աբովյան 15</div><div class="s"><span class="n b"></span>Հանրապետության հրապարակ</div></div>
+            <div class="notice">${i('message-square')}<div><b>Աննա</b>«Երեխային վերցնում ենք այգուց»</div></div></div>
+          <div class="grow"></div>
+          <button class="go">Ճանապարհին եմ<span class="sync">${i('clock-arrow-up')}կուղարկվի</span></button>
+          <button class="btn-text">${i('headset')}Զանգել օֆիս</button>`) },
+      { id: 'offline-empty', group: 'Outage kit', label: 'Offline · nothing saved', note: 'Nothing accepted for later. Says so, and when it last checked',
+        html: () => pg(appbar('Նախնական պատվերներ') + off, `<div style="height:52px;flex:none"></div><div class="grow" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:var(--s3)">
+          <span class="iconbtn" style="width:64px;height:64px">${i('calendar-x')}</span><div style="font:var(--t-headline)">Ընդունված նախնական պատվեր չկա</div><div style="font:var(--t-secondary);color:var(--ink-2)">Վերջին ստուգումը՝ 08:12</div></div>
+          <button class="btn btn-line">${i('headset')}Զանգել օֆիս · ${G.OFFICE}</button>`) },
+    ],
+  })
+</script>
+</body>
+</html>

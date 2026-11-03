@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releases</title>
+<link rel="stylesheet" href="console.css">
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../kit.js"></script>
+<script src="console.js"></script>
+<script src="console-audit.js"></script>
+<style>
+  /* OTA design 2026-10-30 (docs/superpowers/specs/2026-10-30-ota-updates-design.md), «Console — Releases screen».
+     One screen per app (driver | rider, the seg at the top). Left: what phones run now (Live, one row per channel ×
+     platform), what is waiting (Drafts), and everything that went out (History). Right: the store floor and the
+     maintenance window (moved here from App texts › Release), the test phones, and the CLI's upload tokens.
+     Dangerous actions (critical, rollback, back to built-in) are ArmButtons — press once to arm, again to do — never
+     hidden (§9.8 #5) and never a modal. Versions, shas, runtimes and percents are mono. */
+  /* The page scrolls (it is an admin screen, not the control room): the three tables full width, then the three
+     settings cards side by side. Cards keep their content height — nothing inside a card is clipped. */
+  .content { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; overflow-y: auto; }
+  .head2 { grid-column: 1 / -1; padding: 4px 4px 0; display: flex; align-items: center; gap: 12px; }
+  .head2 p { font: var(--c-body); color: var(--ink-muted); }
+  .wide { grid-column: 1 / -1; }
+  .tbl td .sub2 { display: block; font: var(--c-small); color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; }
+  .tbl td.two { height: 52px; line-height: 1.25; }
+  .bar10 { display: flex; align-items: center; gap: 8px; }
+  .bar10 .track { width: 72px; height: 6px; border-radius: 3px; background: var(--surface-alt); overflow: hidden; }
+  .bar10 .track i { display: block; height: 100%; background: var(--brand-fill); }
+  .acts { display: flex; gap: 6px; justify-content: flex-end; }
+  .ad { display: flex; gap: 10px; font: var(--c-small); color: var(--ink-muted); }
+  .ad b { color: var(--ink); font-weight: 500; }
+  .inline { padding: 10px var(--inset) 12px; background: var(--surface-alt); border-bottom: 1px solid var(--line-soft); display: flex; align-items: flex-end; gap: 10px; }
+  .inline .fd { display: flex; flex-direction: column; }
+  .inline .input { width: 120px; }
+  .inline .notice { flex: 1 1 0; min-width: 0; margin-right: 6px; }
+  .inline .notice.neutral { background: var(--surface); }
+  .fl { padding: 12px var(--inset); display: flex; flex-direction: column; gap: 12px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hint { font: var(--c-small); color: var(--ink-muted); margin-top: 4px; }
+  .ft { display: flex; align-items: center; gap: 8px; padding: 12px var(--inset); border-top: 1px solid var(--line-soft); }
+  .ft .notice { flex: 1; }
+  .lst { display: flex; flex-direction: column; }
+  .lst .it { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px var(--inset); border-bottom: 1px solid var(--line-soft); }
+  .lst .it .who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+  .lst .it .who b { font: var(--c-row); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lst .it .who span { font: var(--c-small); color: var(--ink-faint); }
+  .lst .it .rm { opacity: 0; } .lst .it:hover .rm, .lst .it:focus-within .rm { opacity: 1; }
+  .add { display: flex; gap: 8px; padding: 12px var(--inset); }
+  .add .input { flex: 1; }
+  .secret { margin: 0 var(--inset) 12px; }
+  .secret .input { margin-top: 6px; }
+  .arm { box-shadow: inset 0 0 0 1px var(--danger-c); color: var(--danger-c); background: var(--danger-soft); }
+  .log { padding: 12px var(--inset); border-bottom: 1px solid var(--line-soft); }
+  .log:last-child { border-bottom: 0; }
+  .log.on { background: var(--surface-alt); }
+  .log-h { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+  .log-h .end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .log-outs { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
+  .log-outs .out { display: inline-flex; align-items: center; gap: 8px; }
+  .log-notes { margin: 8px 0 0 18px; font: var(--c-body); color: var(--ink); display: flex; flex-direction: column; gap: 2px; }
+  .log-edit { margin-top: 8px; }
+  .empty { padding: 28px var(--inset); text-align: center; color: var(--ink-muted); font: var(--c-body); }
+  .empty b { display: block; color: var(--ink); font: var(--c-head); margin-bottom: 4px; }
+  .empty .mono { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="main">
+    <header class="bar">
+      <span class="crumb">Կառավարում <i data-lucide="chevron-right"></i></span><h1>Թողարկումներ</h1>
+      <div class="live"></div>
+    </header>
+    <div class="content">
+      <div class="head2">
+        <nav class="seg" id="apps" aria-label="Հավելված"></nav>
+        <p>Թարմացումներ առանց խանութի · նոր տարբերակը հեռախոսը վերցնում է հաջորդ բացելիս</p>
+      </div>
+      <section class="card wide" aria-labelledby="k-live" id="live"></section>
+      <section class="card wide" aria-labelledby="k-drafts" id="drafts"></section>
+      <section class="card wide" aria-labelledby="k-hist" id="hist"></section>
+      <section class="card" aria-labelledby="k-floor" id="floor"></section>
+      <section class="card" aria-labelledby="k-test" id="test"></section>
+      <section class="card" aria-labelledby="k-tok" id="tok"></section>
+    </div>
+  </div>
+</div>
+<script>
+  shell('releases')
+  const STATE = mockStates([['', 'Լրացված'], ['publish', 'Հրապարակել ձևը'], ['notes', 'Նշումների խմբագրում'], ['armed', 'Վերադարձը զինված'], ['token', 'Նոր բանալի'], ['empty', 'Դատարկ'], ['changed', 'Փոխվել է (409)']])
+  /* Owner 31 Oct: releases are numbered, not named by commits — «<store version> (<number>)», the number sequential per
+     app, shared by Android and iOS of one upload, kept by a rollback; the phone's account screen shows the same words.
+     Every release carries its changelog notes (from `--notes` at upload, editable here). The commit stays as a faint
+     tag for the developers. */
+  const ver = (v, n) => `<b class="mono">${v} (${n})</b>`
+  const q = new URLSearchParams(location.search)
+  const APP = q.get('app') === 'rider' ? 'rider' : 'driver'
+  const link = (over) => { const u = new URLSearchParams(q); Object.entries(over).forEach(([k, v]) => v === null ? u.delete(k) : u.set(k, v)); return '?' + u.toString() }
+  document.getElementById('apps').innerHTML =
+    `<a href="${link({ app: null })}" class="${APP === 'driver' ? 'on' : ''}"${APP === 'driver' ? ' aria-current="page"' : ''} style="height:26px;padding:0 10px;border-radius:6px;display:flex;align-items:center;gap:6px;text-decoration:none;font:var(--c-strong);color:${APP === 'driver' ? 'var(--ink)' : 'var(--ink-muted)'};${APP === 'driver' ? 'background:var(--surface);box-shadow:var(--e1)' : ''}"><i data-lucide="steering-wheel"></i>Վարորդի հավելված</a>` +
+    `<a href="${link({ app: 'rider' })}" class="${APP === 'rider' ? 'on' : ''}"${APP === 'rider' ? ' aria-current="page"' : ''} style="height:26px;padding:0 10px;border-radius:6px;display:flex;align-items:center;gap:6px;text-decoration:none;font:var(--c-strong);color:${APP === 'rider' ? 'var(--ink)' : 'var(--ink-muted)'};${APP === 'rider' ? 'background:var(--surface);box-shadow:var(--e1)' : ''}"><i data-lucide="user"></i>Ուղևորի հավելված</a>`
+  const EMPTY = STATE === 'empty'
+
+  const chan = (c) => c === 'test' ? '<span class="pill info"><i data-lucide="flask-conical"></i>Թեստ</span>' : '<span class="pill brand"><i data-lucide="globe"></i>Արտադրություն</span>'
+  const plat = (p) => p === 'ios' ? '<span class="muted"><i data-lucide="apple" style="width:14px;height:14px;vertical-align:-2px"></i> iOS</span>' : '<span class="muted"><i data-lucide="smartphone" style="width:14px;height:14px;vertical-align:-2px"></i> Android</span>'
+  const pct = (n) => `<span class="bar10"><span class="track"><i style="width:${n}%"></i></span><span class="mono">${n}%</span></span>`
+  const err = (n) => n === null ? '<span class="faint" title="GlitchTip-ը չպատասխանեց">—</span>' : n === 0 ? '<span class="mono muted">0</span>' : `<span class="pill bad"><i data-lucide="bug"></i><span class="num">${n}</span></span>`
+
+  /* ── Live: one row per channel × platform that has something out. ── */
+  const LIVE = [
+    { ch: 'production', p: 'android', v: '1.0.0', n: 12, sha: 'f4c2c616', msg: 'Հասցեներն ընտրված լեզվով', at: '30.10 · 16:12', pctv: 30, crit: false, paused: false, ad: [212, 486, 9], errs: 3 },
+    { ch: 'production', p: 'ios', v: '1.0.0', n: 12, sha: 'f4c2c616', msg: 'Հասցեներն ընտրված լեզվով', at: '30.10 · 16:14', pctv: 100, crit: false, paused: false, ad: [61, 4, 2], errs: 0 },
+    { ch: 'test', p: 'android', v: '1.0.0', n: 13, sha: '1d4d239a', msg: 'Կրիտիկական թարմացման էկրան', at: '31.10 · 10:05', pctv: 100, crit: true, paused: false, ad: [2, 0, 0], errs: null },
+  ]
+  document.getElementById('live').innerHTML = `<div class="card-h"><h2 id="k-live">Ընթացիկ</h2><span class="sub">հեռախոսներ՝ այս թողարկումով · նախորդով · ներկառուցվածով</span>
+      <span class="end"><button class="btn secondary s"><i data-lucide="undo-2"></i>Վերադառնալ ներկառուցվածին</button></span></div>` +
+    (EMPTY ? `<div class="empty"><b>Դեռ ոչինչ չի հրապարակվել</b>Հեռախոսներն աշխատում են խանութից տեղադրված տարբերակով</div>` :
+    `${STATE === 'changed' ? '<div style="padding:10px var(--inset) 0"><div class="notice blue" role="status"><i data-lucide="refresh-cw"></i><span>Այս թողարկումը փոխվել է ուրիշի կողմից․ թարմացրեք և փորձեք նորից</span></div></div>' : ''}
+    <table class="tbl"><colgroup><col style="width:150px"><col style="width:96px"><col><col style="width:132px"><col style="width:120px"><col style="width:64px"><col style="width:356px"></colgroup>
+      <thead><tr><th>Ալիք</th><th>Հարթակ</th><th>Թողարկում</th><th>Տարածում</th><th title="այս · նախորդ · ներկառուցված">Հեռախոսներ</th><th>Սխալ</th><th></th></tr></thead><tbody>${LIVE.map((r) => `
+      <tr><td>${chan(r.ch)}</td><td>${plat(r.p)}</td>
+        <td class="two">${ver(r.v, r.n)}${r.crit ? ' <span class="pill bad" style="height:20px"><i data-lucide="siren"></i>Կրիտիկական</span>' : ''}<span class="sub2">${r.msg} · <span class="num">${r.at}</span></span></td>
+        <td>${pct(r.pctv)}</td>
+        <td><span class="ad"><b class="num">${r.ad[0]}</b>·<span class="num">${r.ad[1]}</span>·<span class="num">${r.ad[2]}</span></span></td>
+        <td>${err(r.errs)}</td>
+        <td><div class="acts">${r.pctv < 100 ? '<button class="btn secondary s"><i data-lucide="chevrons-up"></i>Տոկոս</button>' : ''}<button class="btn secondary s"><i data-lucide="pause"></i>Դադար</button>${r.crit ? '<button class="btn ghost s">Հանել կրիտիկ.</button>' : '<button class="btn danger s"><i data-lucide="siren"></i>Կրիտիկական</button>'}</div></td></tr>`).join('')}
+      </tbody></table>
+    <div style="padding:10px var(--inset) 12px"><div class="notice neutral"><i data-lucide="info"></i><span>Կրիտիկականը պարտադրվում է բոլոր հեռախոսներին՝ տոկոսից անկախ, բայց երբեք պատվերի կամ հերթափոխի ընթացքում</span></div></div>`)
+
+  /* ── Drafts: uploaded by `pnpm release:<app>`, nothing reaches a phone until published here. ── */
+  const DRAFTS = [
+    { id: 'd1', p: 'android', v: '1.0.0', n: 14, sha: '9c1e07b2', msg: 'Վարորդի հաշիվ՝ տարբերակը համարով · ուղղված է քարտեզը հին հեռախոսներում', at: '31.10 · 17:58', rt: '7f3a…c21e' },
+    { id: 'd2', p: 'ios', v: '1.0.0', n: 14, sha: '9c1e07b2', msg: 'Վարորդի հաշիվ՝ տարբերակը համարով · ուղղված է քարտեզը հին հեռախոսներում', at: '31.10 · 17:59', rt: '9b10…44d2' },
+  ]
+  document.getElementById('drafts').innerHTML = `<div class="card-h"><h2 id="k-drafts">Սևագրեր</h2><span class="sub">վերբեռնված՝ <span class="mono">pnpm release:${APP}</span></span></div>` +
+    (EMPTY ? `<div class="empty"><b>Սևագիր չկա</b>Կառուցման մեքենայից՝ <span class="mono">pnpm release:${APP}</span>, վերբեռնման բանալիով</div>` :
+    `<table class="tbl"><colgroup><col style="width:96px"><col><col style="width:132px"><col style="width:120px"><col style="width:340px"></colgroup>
+      <thead><tr><th>Հարթակ</th><th>Թողարկում</th><th>Runtime</th><th>Վերբեռնված</th><th></th></tr></thead><tbody>${DRAFTS.map((d, i) => `
+      <tr${STATE === 'publish' && i === 0 ? ' class="on"' : ''}><td>${plat(d.p)}</td><td class="two">${ver(d.v, d.n)} <span class="faint mono" style="font-size:12px">${d.sha}</span><span class="sub2">${d.msg}</span></td>
+        <td><span class="mono muted">${d.rt}</span></td><td><span class="num muted">${d.at}</span></td>
+        <td><div class="acts"><button class="btn ghost icon s" aria-label="Խմբագրել նշումները" title="Խմբագրել նշումները"><i data-lucide="pencil"></i></button><button class="btn secondary s"><i data-lucide="flask-conical"></i>Թեստին</button><button class="btn primary s"><i data-lucide="send"></i>Հրապարակել…</button></div></td></tr>
+      ${STATE === 'publish' && i === 0 ? `<tr><td colspan="5" style="padding:0;height:auto"><div class="inline">
+        <div class="fd"><span class="label">Ալիք</span><div class="seg"><button>Թեստ</button><button class="on">Արտադրություն</button></div></div>
+        <div class="fd"><span class="label">Սկզբում՝ հեռախոսների</span><span class="input focus"><span class="val mono">10</span><span class="faint">%</span></span></div>
+        <div class="notice neutral"><i data-lucide="info"></i><span>Նույն հեռախոսները մնում են ներսում․ տոկոսը մեծացնելը միայն ավելացնում է նորերին</span></div>
+        <button class="btn ghost">Չեղարկել</button><button class="btn primary"><i data-lucide="send"></i>Հրապարակել 10%-ին</button></div></td></tr>` : ''}`).join('')}
+      </tbody></table>`)
+
+  /* ── Changelog: every release that went out, newest first, by number; both platforms of one number in one entry.
+     Roll back = republish that bundle as the newest (its number kept, marked «↺»). Notes editable in place. ── */
+  const LOG = [
+    { n: 13, v: '1.0.0', at: '31.10 · 10:05', by: 'admin@eco', sha: '1d4d239a', outs: [['android', 'test', 'live', 100, null]], notes: ['Կրիտիկական թարմացման էկրան՝ «Թարմացվում է…» երեք լեզվով', 'Պատվերի կամ հերթափոխի ընթացքում թարմացումը սպասում է'] },
+    { n: 12, v: '1.0.0', at: '30.10 · 16:12', by: 'admin@eco', sha: 'f4c2c616', outs: [['android', 'production', 'live', 30, 3], ['ios', 'production', 'live', 100, 0]], notes: ['Հասցեներն այժմ հավելվածի լեզվով (hy · ru · en)', 'Մուտքերը քարտեզի վրա՝ նույն լեզվով'] },
+    { n: 11, v: '1.0.0', at: '30.10 · 11:40', by: 'admin@eco', sha: 'ba667814', outs: [['android', 'production', 'sup', 100, 12]], notes: ['Հավելվածների քարտեզի առանձին բանալի', '«Քարտեզը հասանելի չէ» այլևս չի ծածկում վերևի գիծը'] },
+    { n: 10, v: '1.0.0', at: '29.10 · 18:02', by: 'admin@eco', sha: '0ce15ca6', outs: [['android', 'production', 'sup', 100, 1]], notes: ['Վարորդ՝ NFC վճարի փոխարկում պատվերի ավարտին'] },
+    { n: 9, v: '1.0.0', at: '27.10 · 09:15', by: 'admin@eco', sha: '7aa01b2c', outs: [['android', 'production', 'paused', 50, 41]], notes: ['Նոր պատվերի էկրան (դադարեցված՝ սխալներ Android 9-ում)'] },
+  ]
+  const stp = (s) => s === 'live' ? '<span class="pill ok"><i data-lucide="circle-check"></i>Ակտիվ</span>' : s === 'paused' ? '<span class="pill warn"><i data-lucide="pause"></i>Դադարեցված</span>' : '<span class="pill"><i data-lucide="archive"></i>Փոխարինված</span>'
+  const entry = (e, i) => {
+    const sup = e.outs.every((o) => o[2] === 'sup'), paused = e.outs.some((o) => o[2] === 'paused')
+    const act = sup ? (STATE === 'armed' && i === 2 ? '<button class="btn s arm"><i data-lucide="undo-2"></i>Սեղմեք կրկին՝ վերադարձնել</button>' : '<button class="btn secondary s"><i data-lucide="undo-2"></i>Վերադարձնել</button>')
+      : paused ? '<button class="btn secondary s"><i data-lucide="play"></i>Շարունակել</button>' : ''
+    const editing = STATE === 'notes' && i === 1
+    return `<div class="log${editing ? ' on' : ''}">
+      <div class="log-h">${ver(e.v, e.n)}<span class="faint num">${e.at} · ${e.by}</span><span class="faint mono" style="font-size:12px">${e.sha}</span>
+        <span class="end">${act}<button class="btn ghost icon s" aria-label="Խմբագրել նշումները" title="Խմբագրել նշումները"><i data-lucide="pencil"></i></button></span></div>
+      <div class="log-outs">${e.outs.map(([p, ch, st, pc, er]) => `<span class="out">${plat(p)}${chan(ch)}${stp(st)}${pct(pc)}${err(er)}</span>`).join('')}</div>
+      ${editing ? `<div class="log-edit"><span class="input focus" style="height:auto;align-items:flex-start;padding:8px 10px"><span class="val" style="white-space:pre-wrap">${e.notes.map((l) => '- ' + l).join('\n')}</span></span>
+        <div class="row-flex" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost s">Չեղարկել</button><button class="btn primary s">Պահել նշումները</button></div></div>`
+        : `<ul class="log-notes">${e.notes.map((l) => `<li>${l}</li>`).join('')}</ul>`}
+      ${STATE === 'armed' && i === 2 ? '<div class="inline" style="margin:8px 0 0;border-radius:8px"><div class="notice amber" role="status"><i data-lucide="triangle-alert"></i><span>Վերադարձը անվտանգ է միայն եթե հին կոդը կարդում է այն, ինչ նորը պահել է հեռախոսում։ «1.0.0 (11)»-ը կհրապարակվի որպես նորագույն՝ 100%-ին։</span></div><button class="btn ghost">Չեղարկել</button></div>' : ''}
+    </div>`
+  }
+  document.getElementById('hist').innerHTML = `<div class="card-h"><h2 id="k-hist">Փոփոխությունների մատյան</h2><span class="sub">ամեն թողարկում՝ համարով և նշումներով</span></div>` +
+    (EMPTY ? `<div class="empty"><b>Մատյանը դեռ դատարկ է</b>Առաջին թողարկումը կստանա (1) համարը</div>` : `<div>${LOG.map(entry).join('')}</div>`)
+
+  /* ── Right column ── */
+  document.getElementById('floor').innerHTML = `<div class="card-h"><h2 id="k-floor">Խանութի տարբերակ</h2><span class="sub">ամենահին ընդունելին</span></div>
+    <div class="fl">
+      <div class="two-col">
+        <div class="fd"><span class="label">Android</span><span class="input"><span class="val mono">1.0.0</span></span></div>
+        <div class="fd"><span class="label">iOS</span><span class="input"><span class="val ph">չկա</span></span></div>
+      </div>
+      <div class="hint" style="margin-top:-6px">Ավելի հին կառուցումը տեսնում է «Թարմացրեք հավելվածը», իսկ API-ն մերժում է նոր աշխատանքը (426)։ Ընթացիկ պատվերն ու հերթափոխը չեն ընդհատվում։</div>
+      <div class="fd"><span class="label">Սպասարկում</span>
+        <div class="two-col"><span class="input"><i data-lucide="calendar"></i><span class="val ph">Սկիզբ</span></span><span class="input"><i data-lucide="calendar"></i><span class="val ph">Ավարտ</span></span></div>
+        <div class="hint">Պատուհանի ընթացքում հավելվածները ցույց են տալիս, թե երբ կաշխատեն, և դիսպետչերի հեռախոսը</div></div>
+    </div>
+    <div class="ft"><div class="notice neutral"><i data-lucide="info"></i><span>Պահված է՝ <span class="num">28.10 · 12:40</span></span></div><button class="btn primary">Պահել</button></div>`
+
+  const TESTERS = APP === 'driver'
+    ? [['Արամ Պետրոսյան', '091 23-45-67', 'Վարորդ'], ['Գոռ Մարտիրոսյան', '094 11-40-03', 'Վարորդ']]
+    : [['Լիլիթ Հակոբյան', '091 23-45-67', 'Ուղևոր'], ['Գոռ Մարտիրոսյան', '094 11-40-03', 'Ուղևոր']]
+  document.getElementById('test').innerHTML = `<div class="card-h"><h2 id="k-test">Թեստային հեռախոսներ</h2><span class="sub">վերցնում են «Թեստ» ալիքը</span></div>
+    <div class="lst">${(EMPTY ? [] : TESTERS).map(([n, ph, k]) => `<div class="it"><span class="av">${n.split(' ').map((w) => w[0]).join('')}</span><span class="who"><b>${n}</b><span><span class="mono">${ph}</span> · ${k}</span></span><button class="btn ghost icon s rm" aria-label="Հեռացնել"><i data-lucide="x"></i></button></div>`).join('')}
+    ${EMPTY ? '<div class="empty" style="padding:16px var(--inset)">Ավելացրեք ձեր հեռախոսը՝ թարմացումը նախ ձեզ մոտ փորձելու համար</div>' : ''}</div>
+    <div class="add"><span class="input"><i data-lucide="phone"></i><span class="val ph">Հեռախոս</span></span><button class="btn secondary"><i data-lucide="plus"></i>Ավելացնել</button></div>`
+
+  document.getElementById('tok').innerHTML = `<div class="card-h"><h2 id="k-tok">Վերբեռնման բանալիներ</h2><span class="end"><button class="btn secondary s"><i data-lucide="plus"></i>Նոր</button></span></div>
+    ${STATE === 'token' ? `<div class="secret" style="padding-top:12px"><div class="notice amber" role="status"><i data-lucide="key-round"></i><span>Պատճենեք հիմա․ այն այլևս չի ցուցադրվի</span></div>
+      <span class="input"><span class="val mono">etr_Qm9u3x8W2aLr0fZt…kP4s</span><button class="btn ghost icon s" aria-label="Պատճենել"><i data-lucide="copy"></i></button></span></div>` : ''}
+    <div class="lst">${(EMPTY ? [] : [['Mac build', '29.10.2026', 'admin@eco', false], ['Հին նոութբուք', '12.10.2026', 'admin@eco', true]]).map(([n, d, by, rev]) => `<div class="it"><span class="who"><b${rev ? ' class="faint"' : ''}>${n}</b><span><span class="num">${d}</span> · ${by}</span></span>${rev ? '<span class="pill">Չեղարկված</span>' : '<button class="btn danger s rm">Չեղարկել</button>'}</div>`).join('')}</div>
+    <div style="padding:12px var(--inset)"><div class="notice neutral"><i data-lucide="info"></i><span>Բանալին միայն վերբեռնում է սևագիր․ հրապարակել կարող է միայն վահանակը</span></div></div>`
+
+  icons()
+</script>
+</body>
+</html>

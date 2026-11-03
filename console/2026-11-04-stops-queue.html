@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stops · Queue and ride card</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="2026-11-04-review.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../mapgl.local.js"></script>
+<script src="../kit.js"></script>
+<script src="../routes.js"></script>
+<script src="console.js"></script>
+<script src="2026-11-04-review.js"></script>
+<style>
+  /* UX2-20 (queue stop tag), UX2-12 (ride card route editor), UX2-13 (pre-order stops). The edit side panel sits over the
+     map column exactly as dispatch.html ?panel=edit does: never a modal, the intake keeps working beside it. */
+  .content { grid-template-columns: 452px minmax(340px, 380px) minmax(0, 1fr); }
+  .content { grid-template-rows: minmax(0, 1fr); } .content .q { grid-row: auto; }
+  .epanel { width: min(420px, 100%); }
+  .epanel .sec { font: var(--c-label); color: var(--ink-muted); display: flex; align-items: center; gap: 6px; }
+  .epanel .sec .end { margin-left: auto; }
+  .ridehead { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--surface-alt); }
+  .ridehead .l1 { display: flex; align-items: center; gap: 8px; font: var(--c-strong); white-space: nowrap; }
+  .ridehead .l2 { display: flex; align-items: center; gap: 8px; font: var(--c-small); color: var(--ink-muted); white-space: nowrap; }
+  .chg { background: var(--brand-tint); border-radius: var(--r-ctl); }
+  .chg .t span { color: var(--brand-text) !important; font-weight: 500; }
+  .bkp .who { display: flex; align-items: center; gap: 8px; font: var(--c-strong); }
+</style>
+</head>
+<body>
+<div class="screen rail" id="screen">
+  <div class="main">
+    <header class="bar">
+      <h1>Դիսպետչեր</h1>
+      <span class="crumb"><i data-lucide="clock"></i><span class="num">9:41</span> · Ուրբաթ · Երևան</span>
+      <div class="live"></div>
+    </header>
+    <div class="content">
+      <section class="card q" aria-label="Հերթ">
+        <div class="card-h" style="padding:0 12px"><div class="tabs" role="tablist" id="qtabs"></div>
+          <div class="end"><button class="btn ghost icon s" aria-label="Որոնել հերթում (/)"><i data-lucide="search"></i></button></div></div>
+        <div class="scroll-y grow" id="queue"></div>
+        <div class="legend"><span><span class="kbd">F2</span>նոր պատվեր</span><span><span class="kbd">J</span><span class="kbd">K</span>հաջորդ / նախորդ</span><span><span class="kbd">E</span>երթուղի</span></div>
+      </section>
+      <section class="card in" aria-label="Պատվերի ընդունում">
+        <div class="card-h"><h2>Նոր պատվեր</h2><span class="kbd">F2</span></div>
+        <div class="card-b grow"><div><label class="label">Հեռախոս</label><div class="input l"><i data-lucide="phone"></i><span class="val ph">օր. 091 23-45-67</span></div></div>
+          <p class="fnote"><i data-lucide="info"></i>F2-ը փակում է կողային վահանակը և ֆոկուսը դնում հեռախոսին (UX2-1)</p></div>
+        <div class="actbar"><div class="sum"><b>—</b><span>Հեռախոսը՝ առաջինը</span></div><button class="btn primary l">Ստեղծել պատվեր <span class="kbd">↵</span></button></div>
+      </section>
+      <section class="card" aria-label="Քարտեզ" id="mapcard">
+        <div class="maphost"><div id="map"></div></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+  shell('dispatch')
+  const ST = mockStates([
+    ['', 'Պատվերի երթուղի · խմբագրում, գինը հաշված'],
+    ['add', 'Կանգառ ավելացնել ընթացքում'],
+    ['previewing', 'Գինը հաշվվում է'],
+    ['preview-fail', 'Գինը չհաշվարկվեց (amber)'],
+    ['price-moved', 'Գինը փոխվեց (409 route_price_changed)'],
+    ['changed', 'Ուղևորը փոխեց միաժամանակ (409 · կապույտ)'],
+    ['none', 'Կանգառ չկա'],
+    ['booking', 'Նախնական պատվեր՝ կանգառներով (UX2-13)'],
+  ])
+  const BOOK = ST === 'booking'
+  document.getElementById('qtabs').innerHTML = `<button class="${BOOK ? '' : 'on'}" role="tab" aria-selected="${!BOOK}">Հիմա <span class="c num">10</span></button><button class="${BOOK ? 'on' : ''}" role="tab" aria-selected="${BOOK}">Նախնական <span class="c num">4</span></button>`
+
+  /* ── Queue ── */
+  if (!BOOK) {
+    const L = LANES()
+    L[2].rows[2].sel = 1 /* Վազգեն Սարգսյան 10 · 3 stops · the ride being edited */
+    document.getElementById('queue').innerHTML = L.map((x) => lane(x, ACTS)).join('')
+  } else {
+    /* Scheduled lane (dispatch.html geometry). The stop tag sits beside the destination, as in the Now tab. */
+    const bk = [
+      { t: '10:00', a: 'Հալաբյան 41', d: 'Զվարթնոց օդանավակայան', ph: '041 33-21-90', drv: 'Դավիթ Կ.' },
+      { t: '11:30', a: 'Կոմիտասի պող. 49', d: 'Հանրապետության հրապարակ', ph: '091 23-45-67', drv: 'Սուրեն Մ.', stops: 2, sel: 1 },
+      { day: 'Շբթ', t: '07:40', a: 'Բաղրամյան պող. 24', d: 'Զվարթնոց', ph: '077 41-22-08', drv: 'Արամ Պ.', stops: 1 },
+      { day: 'Կիր', t: '09:15', a: 'Սարյան 12', d: 'Էջմիածին, Մայր տաճար', ph: '093 71-40-05' },
+    ]
+    document.getElementById('queue').innerHTML = `<div class="l-scheduled"><div class="lane-h"><i data-lucide="calendar-clock"></i>Նախնական <span class="c num">${bk.length}</span></div>${bk.map((r) => `
+      <div class="bk${r.sel ? ' sel' : ''}" tabindex="0"><time>${r.day ? `<span class="dd">${r.day}</span>` : ''}${r.t}</time><span class="a">${r.a}</span>
+      <button class="btn ghost xs x">Չեղարկել</button>
+      <span class="m"><span class="ph">${r.ph}</span><span class="trunc">${r.d}</span>${r.stops ? stopTag(r.stops) : ''}${r.drv ? `<span class="drv"><i data-lucide="user-check"></i>${r.drv}</span>` : '<span class="none">Ավտոմատ</span>'}</span></div>`).join('')}</div>`
+  }
+
+  /* ── The ride card's route (UX2-12): A first and B last, both locked; passed stops locked with their time; the rest editable. ── */
+  const pin = (x, cls = '') => `<span class="pin ${cls}" aria-hidden="true">${x}</span>`
+  const lockA = (a, sub) => `<div class="rl-i done">${pin('Ա')}<span class="t"><b>${a}</b><span>${sub}</span></span><span class="lk"><i data-lucide="lock"></i>անցած</span></div>`
+  const passed = (n, a, tm) => `<div class="rl-i done">${pin('✓', 'n')}<span class="t"><b>${a}</b><span>Կանգառ ${n} · անցավ <span class="mono">${tm}</span></span></span><span class="lk"><i data-lucide="lock"></i>անցած</span></div>`
+  const editable = (n, a, o = {}) => `<div class="rl-i edit${o.chg ? ' chg' : ''}">${pin(n, 'n')}<span class="t"><b>${a}</b><span>${o.sub || 'Կանգառ ' + n}</span></span>
+      <button class="grip" aria-label="Տեղափոխել կանգառ ${n} · Alt+↑ / Alt+↓"><i data-lucide="grip-vertical"></i></button><button class="btn ghost icon s" aria-label="Հեռացնել կանգառ ${n}"><i data-lucide="x"></i></button></div>`
+  const lockB = (b, sub, editableB) => `<div class="rl-i">${pin('Բ', 'b')}<span class="t"><b>${b}</b><span>${sub}</span></span>${editableB ? '<button class="btn ghost s">Փոխել</button>' : '<span class="lk"><i data-lucide="lock"></i></span>'}</div>`
+  const addBtn = (o = {}) => `<div class="rt-add"><span class="plus" aria-hidden="true"><i data-lucide="plus"></i></span><button class="btn ghost s">+ Կանգառ <span class="kbd">Alt+S</span></button>${o.hint ? `<span class="faint">${o.hint}</span>` : '<span></span>'}</div>`
+  const price = (o) => `<div class="pricebox" role="status" aria-live="polite">${o}</div>`
+
+  let notice = '', list = '', pb = '', apply = 'Կիրառել', can = true, extraBtn = ''
+  const A0 = lockA('Վազգեն Սարգսյան 10', 'Նստեց <span class="mono">9:29</span>')
+  const s1 = passed(1, 'Կասկադ, Թամանյան փ.', '9:36')
+  const s2 = (o) => editable(2, 'Օպերա, Թումանյան 54', o)
+  const s3 = (o) => editable(3, 'Հյուսիսային պող. 1', o)
+  const B = lockB('Կոմիտասի պող. 22, Արաբկիր', 'Նպատակակետ', true)
+  const okPrice = price(`<span class="k">Նոր գին · ամբողջ նոր երթուղու համար</span><span class="v">1 900 ֏</span><span class="k">Այժմ</span><span class="old">1 700 ֏</span><span class="k">+ կանգառ · 200 ֏, սպասում կանգառներում՝ ըստ փաստի</span><span></span>`)
+
+  if (ST === '' || ST === 'add') {
+    list = A0 + s1 + s2() + s3() + (ST === 'add'
+      ? `<div class="rl-i edit">${pin(4, 'n')}<div class="input l focus" role="combobox" aria-expanded="true" aria-label="Կանգառ 4"><span class="val">Մալաթ<span class="caret"></span></span><span class="kbd">↑↓</span></div><span></span><span></span></div>
+         <div style="margin-left:28px" class="pop" role="listbox" data-overlay><div class="on" role="option"><i data-lucide="store"></i><span>Մալաթիա շուկա</span><span class="faint">· Սեբաստիա 10</span></div><div role="option"><i data-lucide="map-pin"></i><span>Մալաթիա 1-ին փողոց</span></div></div>`
+      : addBtn()) + B
+    pb = ST === 'add' ? price('<span class="k">Ընտրեք կետը՝ գինը կհաշվվի</span><span class="v faint">—</span>') : okPrice
+    can = ST !== 'add'
+  } else if (ST === 'previewing') {
+    list = A0 + s1 + s2() + s3({ chg: 1, sub: 'Նոր · ավելացված հիմա' }) + addBtn() + B
+    pb = price(`<span class="k">Հաշվում ենք գինը…</span><span class="v"><span class="sk" style="width:64px;height:16px"></span></span><span class="k">Այժմ</span><span class="old">1 700 ֏</span>`)
+    can = false; apply = 'Կիրառել'
+  } else if (ST === 'preview-fail') {
+    list = A0 + s1 + s2() + s3({ chg: 1, sub: 'Նոր · ավելացված հիմա' }) + addBtn() + B
+    pb = `<div class="notice amber" role="status"><i data-lucide="calculator"></i><span class="grow"><b>Գինը չհաշվարկվեց</b><br>Երթուղու ծառայությունը չպատասխանեց։ Կրկնեք, կամ ուղևորին ասեք, որ գինը կլինի ըստ հաշվիչի։</span></div>`
+    can = false; extraBtn = '<button class="btn secondary">Կրկնել</button>'
+  } else if (ST === 'price-moved') {
+    list = A0 + s1 + s2() + s3({ chg: 1, sub: 'Նոր · ավելացված հիմա' }) + addBtn() + B
+    notice = `<div class="notice amber" role="status"><i data-lucide="badge-alert"></i><span class="grow">Գինը փոխվեց․ տեսեք նորը և կիրառեք կրկին։</span></div>`
+    pb = price(`<span class="k">Նոր գին · ամբողջ նոր երթուղու համար</span><span class="v">2 000 ֏</span><span class="k">Դուք տեսել էիք</span><span class="old">1 900 ֏</span>`)
+  } else if (ST === 'changed') {
+    /* A 409 that is NOT the price: the rider edited the route in the app a second before Apply. Blue, the concurrency
+       sentence, and the list reloaded with the rider's change marked. The dispatcher's own unsaved edit is gone and says so. */
+    notice = `<div class="notice blue" role="status"><i data-lucide="refresh-cw"></i><span class="grow">Սա փոխվել է, մինչ դուք նայում էիք։ Թարմացրեք և կրկին վերցրեք։<br><span style="color:var(--ink-muted)">Ուղևորը հավելվածից ավելացրեց «Մալաթիա շուկա» · <span class="mono">9:41</span></span></span></div>`
+    list = A0 + s1 + s2() + s3() + editable(4, 'Մալաթիա շուկա, Սեբաստիա 10', { chg: 1, sub: 'Ուղևորը ավելացրեց · 9:41' }) + addBtn() + B
+    pb = price(`<span class="k">Գինը՝ ուղևորի փոփոխությամբ</span><span class="v">2 100 ֏</span>`)
+    apply = 'Թարմացված է'; can = false
+  } else if (ST === 'none') {
+    list = lockA('Վազգեն Սարգսյան 10', 'Նստեց <span class="mono">9:29</span>') + `<div class="rl-i"><span></span><span class="t"><span>Ճանապարհին կանգառ չկա</span></span><span></span></div>` + addBtn() + B
+    pb = price(`<span class="k">Գինը</span><span class="v">1 300 ֏</span>`); can = false
+  }
+
+  const mapCard = document.getElementById('mapcard')
+  if (!BOOK) {
+    mapCard.insertAdjacentHTML('beforeend', `<aside class="epanel" aria-label="Պատվերի երթուղի" data-overlay>
+      <div class="eh"><h2>Երթուղի</h2><span class="mono faint">#R-2398</span><button class="btn ghost icon s end" aria-label="Փակել (Esc)"><i data-lucide="x"></i></button></div>
+      <div class="eb scroll-y grow">
+        <div class="ridehead"><span class="l1">Ուղևորի հետ · Տիգրան Ա.<span class="plate">12 TT 304</span><span class="mono faint" style="margin-left:auto">12:31</span></span>
+          <span class="l2"><i data-lucide="phone"></i><span class="mono">091 08-76-30</span><span>· Կանխիկ · Eco City</span></span></div>
+        ${notice}
+        <div class="sec">Ա, կանգառներ, Բ<span class="end faint">Alt+↑↓ տեղափոխել</span></div>
+        <div class="rl">${list}</div>
+        ${pb}
+        <p class="fnote"><i data-lucide="send"></i>Կիրառելուց հետո վարորդը կստանա ազդանշան և նոր կանգառը (UX2-15), ուղևորը՝ նոր գինը։</p>
+      </div>
+      <div class="ef"><button class="btn primary"${can ? '' : ' disabled style="opacity:.55"'}>${apply} <span class="kbd">↵</span></button>${extraBtn}<button class="btn secondary">Չեղարկել <span class="kbd">Esc</span></button></div></aside>`)
+  } else {
+    mapCard.insertAdjacentHTML('beforeend', `<aside class="epanel bkp" aria-label="Նախնական պատվեր" data-overlay>
+      <div class="eh"><h2>Նախնական պատվեր</h2><span class="mono faint">#B-0912</span><button class="btn ghost icon s end" aria-label="Փակել (Esc)"><i data-lucide="x"></i></button></div>
+      <div class="eb scroll-y grow">
+        <div class="ridehead"><span class="l1"><i data-lucide="calendar-clock"></i>Այսօր, <span class="mono">11:30</span> · Eco City<span class="mono faint" style="margin-left:auto">ակտիվ՝ 11:15</span></span>
+          <span class="l2"><i data-lucide="phone"></i><span class="mono">091 23-45-67</span><span>· Աննա Հակոբյան · Սուրեն Մ.</span></span></div>
+        <div class="sec">Երթուղի<span class="end faint">կարդացեք զանգողին</span></div>
+        <div class="rl">
+          <div class="rl-i">${pin('Ա')}<span class="t"><b>Կոմիտասի պող. 49</b><span>Որտեղից</span></span><button class="btn ghost s">Փոխել</button></div>
+          ${editable(1, 'Մանկական այգի, Թումանյան 3', { sub: 'Կանգառ 1 · երեխային վերցնել' })}
+          ${editable(2, 'Ակադեմիա, Աբովյան 15')}
+          ${addBtn()}
+          <div class="rl-i">${pin('Բ', 'b')}<span class="t"><b>Հանրապետության հրապարակ</b><span>Ուր</span></span><button class="btn ghost s">Փոխել</button></div>
+        </div>
+        ${price('<span class="k">Գնահատված գին · 2 կանգառ</span><span class="v">1 600 ֏</span>')}
+        <p class="fnote"><i data-lucide="info"></i>Նույն խմբագիրն է, ինչ «Նոր պատվեր»-ում։ Ուղևորը հավելվածում նախնական պատվերը չի փոխում՝ զանգում է օֆիս։</p>
+        <p class="fnote"><i data-lucide="server"></i><span>Backend. <code>scheduled-ride</code>-ը կանգառներն ընդունում է (<span class="mono">schemas/scheduled-ride.ts:37</span>), բայց booking-ի պատասխանն ու lane-ի տողը դրանք չեն վերադարձնում։ Պետք է ավելացնել։</span></p>
+      </div>
+      <div class="ef"><button class="btn primary">Պահպանել <span class="kbd">↵</span></button><button class="btn secondary">Փակել <span class="kbd">Esc</span></button></div></aside>`)
+  }
+
+  specNotes(`<h3>Հերթի տող (UX2-20)</h3><ul><li>«+2»-ի փոխարեն՝ <b>route</b> նշան և թիվ (mono), նույն <code>.tag</code> ձևով, ինչ պետհամարը։ Էկրանի ընթերցիչը կարդում է «2 կանգառ ճանապարհին» (թաքնված տեքստ, ոչ <code>title</code>)։</li>
+    <li>Պիտակը նպատակակետից հետո է, որպեսզի չշփոթվի ուղևորների թվի հետ։ Չնշանակված, Որոնում, Ընթացիկ և Նախնական տողերում՝ նույնը։</li></ul>
+    <h3>Պատվերի երթուղի (UX2-12)</h3><ul><li>Ցուցակը միշտ սկսվում է Ա-ով և ավարտվում Բ-ով։ Անցած կետերը կողպված են իրենց ժամով, մնացածը՝ տեղափոխելի և հեռացվող։</li>
+    <li><b>Գնի դիտում</b>՝ ամեն փոփոխությունից հետո. հաշվելիս skeleton, ոչ spinner։ Չհաշվարկվելիս՝ amber տող և «Կրկնել». «Կիրառել»-ը անջատված է և պատճառը գրված է կողքին (ոչ թե լուռ)։</li>
+    <li><b>409 route_price_changed</b>՝ amber (դոմենի մերժում), նոր գինը՝ հնի կողքին։ <b>Այլ 409</b> (ուղևորը միաժամանակ փոխեց)՝ կապույտ <code>common.changed</code>, ցուցակը թարմանում է, ուղևորի փոփոխությունը նշված է կանաչ ֆոնով։ Կարմիր՝ միայն իսկական սխալի դեպքում։</li>
+    <li>Վահանակը մոդալ չէ. F2-ը փակում է այն և գնում է հեռախոսին (UX2-1)։ <b>E</b>՝ ընտրված տողի երթուղին բացել։</li></ul>
+    <h3>Նախնական պատվեր (UX2-13)</h3><ul><li>Տողում՝ նույն պիտակը։ Վահանակում՝ նույն խմբագիրը, ինչ intake-ում, որպեսզի դիսպետչերը կարդա ու փոխի կանգառները, երբ զանգողը հետ է զանգում։</li></ul>`)
+  icons()
+
+  const P = ROUTES.pickupToDrop.pts
+  const map = makeMap(document.getElementById('map'), { fit: P, padTL: [40, 60], padBR: [440, 40], badge: { bottom: '12px', left: '12px' } })
+  if (!BOOK) {
+    drawRoute(map, P.slice(0, Math.round(.42 * P.length)), { weight: 4, color: cssVar('--ink-3') })
+    drawRoute(map, P.slice(Math.round(.42 * P.length) - 1), { weight: 5 })
+    routePins(map, P, { stops: [{ f: .25, done: 1 }, { f: .55 }, { f: .78 }] })
+    htmlMarker(map, STOPRIDE.at(.42), `<div class="mk-car">${carTop(20, 'var(--car-top)')}</div>`, [40, 40])
+  } else {
+    drawRoute(map, P, { weight: 5 })
+    routePins(map, P, { stops: [{ f: .35 }, { f: .7 }] })
+  }
+</script>
+</body>
+</html>

@@ -36,13 +36,21 @@
        no invoicing (#11), so «Հաշիվների ձևավորում» is gone — company reports live on the company page and in Reports. */
     { group: 'Ֆինանսներ', items: [['customers', 'user-check', 'Ուղևորներ'], ['companies', 'building-2', 'Ընկերություններ'], ['monthly', 'calendar-check', 'Ըստ ամսի'], ['fiscal', 'scroll-text', 'Ֆիսկալ կտրոններ'], ['reports', 'chart-column', 'Հաշվետվություններ']] },
     { group: 'Ուղևորի հավելված', fold: true, items: [['promotions', 'ticket-percent', 'Ակցիաներ'], ['bizpartners', 'store', 'Գովազդատուներ'], ['apptexts', 'smartphone', 'Տեքստեր և կապ']] },
-    { group: 'Կառավարում', fold: true, items: [['operators', 'user-cog', 'Օպերատորներ'], ['integrations', 'plug', 'Ինտեգրումներ'], ['audit', 'history', 'Մատյան'], ['settings', 'settings', 'Կարգավորումներ']] },
+    { group: 'Կառավարում', fold: true, items: [['operators', 'user-cog', 'Օպերատորներ'], ['roles', 'shield-check', 'Դերեր'], ['integrations', 'plug', 'Ինտեգրումներ'], ['releases', 'rocket', 'Թողարկումներ'], ['audit', 'history', 'Մատյան'], ['settings', 'settings', 'Կարգավորումներ']] },
   ]
   const PAGES = ['overview', 'dispatch', 'rides', 'drivers', 'tariffs', 'partners', 'approvals', 'topups', 'companies', 'company', 'monthly', 'settings',
     /* p1p2 pass: the remaining real routes, plus the planned Requests inbox. */
-    'requests', 'vehicles', 'zones', 'customers', 'reports', 'promotions', 'transfers', 'operators', 'integrations', 'audit', 'search']
+    'requests', 'vehicles', 'zones', 'customers', 'reports', 'promotions', 'transfers', 'operators', 'integrations', 'audit', 'search',
+    /* 2026-10-20: the three rail items that had no page. */
+    'fiscal', 'bizpartners', 'apptexts',
+    /* 2026-10-30: OTA updates. */
+    'releases',
+    /* 2026-10-31: console RBAC. */
+    'roles',
+    /* 2026-11-02: app translations (a tab of App texts, not a rail entry). */
+    'translations']
   /* Nav ids whose file is named after the real route rather than the nav word. */
-  const FILE = { customers: 'customer' }
+  const FILE = { customers: 'customer', bizpartners: 'advertisers' }
   const href = (id) => (PAGES.includes(id) ? `${FILE[id] || id}.html?theme=${THEME}` : '#')
 
   window.shell = function (active) {
@@ -89,6 +97,19 @@
        real theme toggle, which already switches ?theme=. */
     if (live) live.insertAdjacentHTML('afterbegin', `<a class="btn ghost s mocklink" href="index.html?theme=${THEME}" title="Բոլոր էջերը">Ինդեքս</a>`)
     if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.75 } })
+  }
+  /* Review chrome: a page's mock states, docked in the top bar beside «Ինդեքս» as one compact disclosure (C1: never a
+     floating switcher over product content). states = [[key, label]]; '' is the default (filled) state. Each item is a
+     plain link that keeps ?theme= and the page's other params. Returns the current ?state=. */
+  window.mockStates = function (states) {
+    const q = new URLSearchParams(location.search), cur = q.get('state') || ''
+    const link = (k) => { const u = new URLSearchParams(q); if (k) u.set('state', k); else u.delete('state'); return '?' + u.toString() }
+    const now = (states.find(([k]) => k === cur) || states[0])[1]
+    const idx = document.querySelector('.bar .live .mocklink')
+    if (idx) idx.insertAdjacentHTML('afterend', `<details class="mockst"><summary class="btn ghost s" title="Mockup · վիճակներ"><span class="faint">Mockup ·</span>${now}<i data-lucide="chevron-down"></i></summary>
+      <div class="menu" aria-label="Mockup · վիճակներ">${states.map(([k, l]) => `<a href="${link(k)}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</div></details>`)
+    if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.75 } })
+    return cur
   }
   window.icons = () => window.lucide && lucide.createIcons({ attrs: { 'stroke-width': 1.75 } })
 

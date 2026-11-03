@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>Driver · stops</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="driver.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="mapgl.local.js"></script>
+<script src="kit.js"></script>
+<script src="routes.js"></script>
+<script src="driver.js"></script>
+<script src="2026-11-04-gallery.js"></script>
+<style>
+  /* S-1 driver: UX2-3 (one stop-aware morphing button), UX2-5 (stop count on the offer), UX2-14 (stop wait shows where
+     free waiting ends), UX2-15 (route change is noticed, names what changed, and clears itself). Moving tier: one 76px
+     primary, 56px tools above it, nothing else that can be pressed. */
+  .sheet { padding-bottom: 34px; }
+  .guide { position: absolute; z-index: 20; top: 58px; left: 12px; right: 12px; border-radius: 20px; background: var(--ink); color: var(--surface);
+    box-shadow: var(--e2); padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
+  .guide .turn { width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 14%, transparent); display: grid; place-items: center; flex: none; }
+  .guide .turn svg { width: 34px; height: 34px; stroke-width: 2.25; }
+  .guide .dist { font: var(--t-hero); font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.5px; }
+  .guide .dist small { font: 600 20px/1 var(--font); margin-left: 4px; }
+  .guide .st { font: var(--t-body-strong); white-space: nowrap; opacity: .85; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+  .eyebrow { font: var(--t-secondary-strong); color: var(--ink-2); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .eyebrow .d { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-dot); }
+  .addr { font: var(--t-title); color: var(--ink); white-space: nowrap; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
+  .big { font: var(--t-hero); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -.5px; text-align: right; }
+  .big small { font: 600 18px/1 var(--font); color: var(--ink-2); margin-left: 4px; }
+  .big.paid { color: var(--warn); }
+
+  /* Leg strip: where the ride is, A ✓ · 1 ✓ · 2 · B. Information only (not a control): 28px, never pressable. */
+  .legs { display: flex; align-items: center; gap: 0; margin-bottom: var(--s3); }
+  .legs .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 14px/1 var(--font); font-variant-numeric: tabular-nums; flex: none;
+    background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+  .legs .n.b { border-radius: 8px; }
+  .legs .n.done { background: var(--surface-2); color: var(--ink-3); box-shadow: inset 0 0 0 2px var(--ink-3); }
+  .legs .n.now { background: var(--ink); color: var(--surface); box-shadow: none; }
+  .legs .n svg { width: 16px; height: 16px; stroke-width: 2.5; }
+  .legs .ln { flex: 1; height: 2px; background: var(--surface-3); }
+  .legs .ln.done { background: var(--ink-3); }
+  .legs .lbl { margin-left: var(--s3); font: var(--t-secondary-strong); color: var(--ink-2); white-space: nowrap; }
+
+  /* Wait meter (the pickup's WaitMeter, reused at a stop): free then paid, the paid amount spelled out. */
+  .wait { margin-top: var(--s4); }
+  .wait .bar { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; display: flex; }
+  .wait .bar i { display: block; height: 100%; background: var(--ink); }
+  .wait .bar i.paid { background: var(--warn); }
+  .wait .lbls { display: flex; justify-content: space-between; margin-top: 6px; font: var(--t-caption); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wait .lbls b { color: var(--warn); font-weight: 600; }
+  .stopnote { display: flex; gap: var(--s2); align-items: center; margin-top: var(--s2); font: var(--t-secondary); color: var(--ink-2); }
+  .stopnote svg { width: 16px; height: 16px; flex: none; }
+
+  /* Map pins: numbered stops, same glyph family as the console and rider (white disc, ink ring, number). */
+  .np { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--ink); font: 700 14px/1 var(--font);
+    box-shadow: inset 0 0 0 2.5px var(--approach), 0 0 0 3px var(--surface), 0 2px 6px rgb(0 0 0 / .3); }
+  .np.done { color: var(--ink-3); box-shadow: inset 0 0 0 2.5px var(--ink-3), 0 0 0 3px var(--surface); }
+  .np.new { background: var(--brand); color: var(--on-brand); box-shadow: 0 0 0 3px var(--surface), 0 0 0 7px var(--brand-soft); }
+
+  /* Route changed (UX2-15): a banner where the eyes already are (over the guidance), with a haptic + tone. It names WHAT
+     changed. It collapses by itself after 8 s into one line in the sheet, which clears at the next stop or state. */
+  .rchg { position: absolute; z-index: 22; top: 58px; left: 12px; right: 12px; border-radius: 20px; background: var(--brand); color: var(--on-brand); box-shadow: var(--e2);
+    padding: 14px 16px; display: flex; gap: 14px; align-items: center; }
+  .rchg .ic { width: 56px; height: 56px; border-radius: 16px; background: rgb(255 255 255 / .18); display: grid; place-items: center; flex: none; }
+  .rchg .ic svg { width: 30px; height: 30px; }
+  .rchg b { display: block; font: 600 20px/26px var(--font); }
+  .rchg span { display: block; font: var(--t-body-strong); }
+  .rchg small { display: block; font: var(--t-caption); opacity: .9; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .rchg .hap { position: absolute; right: 14px; top: 12px; display: inline-flex; gap: 4px; align-items: center; font: var(--t-caption); opacity: .9; }
+  .rchg .hap svg { width: 14px; height: 14px; }
+  :root[data-sun] .rchg { box-shadow: 0 0 0 1.5px #000; }
+  .chgline { display: flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s3); margin-bottom: var(--s3); border-radius: var(--r-card); background: var(--brand-soft); font: var(--t-secondary-strong); color: var(--ink); white-space: nowrap; }
+  .chgline svg { width: 18px; height: 18px; color: var(--brand-ink); flex: none; }
+  .chgline .tm { margin-left: auto; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .hl { animation: hl 2.4s ease-out 1; border-radius: 8px; }
+  @keyframes hl { 0%, 40% { background: var(--brand-soft); } 100% { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .hl { animation: none; background: var(--brand-soft); } }
+
+  /* Offer additions (UX2-5) */
+  .offer .stop.mid .m { background: transparent; box-shadow: none; display: grid; place-items: center; }
+  .offer .stop.mid .m::after { display: none; }
+  .offer .stop.mid .t1 { font: var(--t-body-strong); color: var(--ink-2); }
+  .offer .stop.mid svg { width: 18px; height: 18px; color: var(--ink-2); margin-left: -1px; }
+  .chip.stp { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 600; }
+
+  /* Skip-stop confirm (behind More, never on the main sheet) */
+  .stitle { font: var(--t-title); margin: var(--s2) 0 var(--s1); }
+  .shint { font: var(--t-secondary); color: var(--ink-2); margin-bottom: var(--s4); }
+  .reason { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--hairline); font: var(--t-body-strong); color: var(--ink); }
+  .reason svg { width: 20px; height: 20px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<script>
+  const i = G.i
+  const STOPS = [{ f: .3, a: 'Սայաթ-Նովա 19', note: 'դեղատուն · «Վերցնում եմ դեղը»' }, { f: .62, a: 'Բաղրամյան 24', note: '«Սիթի» սուպերմարկետ' }]
+  const RD = ECO.RIDE
+  const guide = (dist, st, ic = 'corner-up-right') => `<div class="guide" role="region" aria-label="Ուղղորդում"><span class="turn">${i(ic)}</span><div><div class="dist">${dist}<small>մ</small></div><div class="st">${st}</div></div></div>`
+  const tools = (o = {}) => `<div class="tools" style="justify-content:flex-start;gap:var(--s4)">
+      <button class="tool" aria-label="Զանգել ուղևորին օֆիսի միջոցով"><span class="b">${i('phone')}</span>Զանգել</button>
+      <button class="tool"><span class="b">${i('headset')}</span>Դիսպետչեր</button>
+      <button class="tool"><span class="b">${i('ellipsis')}</span>Ավելին</button></div>`
+  /* legs: array of 'done' | 'now' | '' for A, 1..n, B */
+  const legs = (st, lbl) => {
+    const names = ['Ա', ...STOPS.map((_, k) => String(k + 1)), 'Բ']
+    return `<div class="legs" role="img" aria-label="${lbl}">${names.map((n, k) => `${k ? `<span class="ln ${st[k] === 'done' || st[k] === 'now' ? 'done' : ''}"></span>` : ''}<span class="n ${k === names.length - 1 ? 'b' : ''} ${st[k]}">${st[k] === 'done' ? i('check') : n}</span>`).join('')}<span class="lbl">${lbl}</span></div>`
+  }
+  const go = (label, ic) => `<button class="go">${ic ? i(ic) : ''}${label}</button>`
+  const slide = (label) => `<div class="slide" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><span class="knob">${i('flag')}</span>${label}<span class="hint" aria-hidden="true">${i('chevron-right')}${i('chevron-right')}</span></div>`
+  const sheet = (body) => `<section class="sheet" id="sheet">${'<div class="grabber"></div>'}${body}</section>`
+  const fab = `<button class="fab" id="fab" style="right:16px;width:48px;height:48px" aria-label="Ընդհանուր տեսք">${i('locate-fixed')}</button>`
+
+  /* Map for a ride state: done part grey, the rest green, car at f, numbered stops. */
+  const rideMap = (carF, doneStops, o = {}) => (s) => {
+    const P = ROUTES.pickupToDrop.pts, k = Math.round(carF * (P.length - 1))
+    const sheetH = s.querySelector('#sheet').offsetHeight
+    s.querySelector('#fab').style.bottom = sheetH + 12 + 'px'
+    const m = makeMap(s.querySelector('#map'), { sheetH, fit: P.slice(Math.max(0, k - 8)), padTL: [40, 200], padBR: [40, sheetH + 30], badge: { top: '170px', left: '16px' } })
+    drawRoute(m, P.slice(k), { weight: 6 })
+    STOPS.forEach((x, n) => htmlMarker(m, G.at(x.f), `<div class="np ${n < doneStops ? 'done' : ''}">${n + 1}</div>`, [26, 26]))
+    if (o.extra) htmlMarker(m, G.at(o.extra), '<div class="np new">3</div>', [26, 26])
+    htmlMarker(m, P[P.length - 1], '<div class="pin b"></div>', [18, 18])
+    htmlMarker(m, P[k], `<div style="transform:translate(0,0)">${carTop(G.brg(P[k], P[k + 1] || P[k]), 'var(--brand)', 'rgb(255 255 255 / .75)')}</div>`, [18, 34])
+  }
+
+  const offerHtml = () => {
+    const R = { ...RD, fare: 1700, km: 5.6, min: 14, dropNote: 'Արաբկիր' }
+    let h = D.offer({ secs: 9, ride: R })
+    /* UX2-5: the count, never the addresses (the privacy rule covers coordinates, not a count). */
+    h = h.replace('<span class="chip">Eco City</span>', `<span class="chip">Eco City</span><span class="chip stp">${i('route')}+2 կանգառ</span>`)
+    h = h.replace('<small>ուղևորություն</small>', '<small>ուղևորություն · կանգառներով</small>')
+    h = h.replace('<div class="stop"><span class="m b">', `<div class="stop mid"><span class="m">${i('more-vertical')}</span><div><div class="t1">2 կանգառ ճանապարհին</div></div></div><div class="stop"><span class="m b">`)
+    return h
+  }
+
+  G.page({
+    title: 'Driver · Stops (S-1)',
+    sub: 'Offer shows the stop count; ONE morphing primary per state, stop-aware: «Կանգառ 1-ում եմ» → «Շարունակել» → … → slide «Ավարտել»; stop wait shows where free time ends; a route change is felt, named and then cleared',
+    themes: ['light', 'dark', 'sun'],
+    spec: `<h3>Մեկ գլխավոր կոճակ (UX2-3, §10.2)</h3>
+      <ul><li>Կոճակի տեքստը որոշում է <code>packages/domain</code>-ի <code>primaryAction(state, stopProgress)</code>-ը, ոչ էկրանը. <b>Կանգառ N-ում եմ</b> (76 px, հպում) → <b>Շարունակել</b> (76 px, հպում) → … → <b>Ավարտել</b> (76 px սահող, ինչպես այսօր)։</li>
+      <li>«Ավարտել»-ը չի երևում, քանի դեռ կանգառներ կան։ Կանգառը բաց թողնել՝ միայն «Ավելին» → «Բաց թողնել կանգառը» (պատճառով, դիսպետչերը տեսնում է)։</li>
+      <li>Կանգառի քարտը այլևս կոճակ չունի. միայն տեղեկություն՝ համար, հասցե, սպասման ժամացույց։</li>
+      <li>Ոտքերի շերտը (Ա · 1 · 2 · Բ) 28 px է և սեղմվող չէ. նրա խնդիրը մեկ հայացքով «որտեղ եմ»-ն է։</li></ul>
+      <h3>Սպասում կանգառում (UX2-14)</h3><ul><li>Նույն WaitMeter-ը, ինչ վերցնելիս. սև՝ անվճար րոպեները, նարնջագույն՝ վճարովի։ Մեծ ժամացույցը վճարովի դառնալիս նարնջագույն է, իսկ տողը գրում է գումարը՝ «+70 ֏»։ Գույն + բառ + թիվ, ոչ միայն գույն։</li></ul>
+      <h3>Երթուղին փոխվեց (UX2-15)</h3><ul><li>Մեկ անգամ <code>haptic('warning')</code> + կարճ տոն, բաններ ուղղորդման տեղում 8 վրկ, որը <b>անվանում է</b> փոփոխությունը։ Հետո՝ մեկ տող սավանում, որը մաքրվում է հաջորդ կանգառում կամ վիճակում։</li>
+      <li>Բաններն իր կոճակ չունի (երկրորդ կոճակ մեքենան վարելիս՝ ոչ)։ Ըստ S-9-ի՝ ըստ ցանկության ձայնային հուշում («Նոր կանգառ՝ Մալաթիա շուկա»)։</li></ul>
+      <h3>Առաջարկ (UX2-5)</h3><ul><li><code>stopsCount</code> offer wire-ում. չիպ «+2 կանգառ» և միջին տող «2 կանգառ ճանապարհին»։ Հասցեներ՝ ոչ։</li></ul>
+      <h3>Զանգ</h3><ul><li>«Զանգել»-ը միշտ գնում է ընկերության համարով (PBX). վարորդը ուղևորի համարը չի տեսնում, ուղևորը՝ վարորդինը։ Տե՛ս «Driver · Support»։</li></ul>`,
+    states: [
+      { id: 'offer', group: 'Offer', label: 'Offer · +2 stops', note: 'UX2-5. The chip and the dotted mid-row are the only additions; the fare and km already include the stops, and the trip line says so',
+        html: () => offerHtml(), map: () => { const m = D.offerMap(false); STOPS.forEach((x, n) => htmlMarker(m, G.at(x.f), `<div class="np">${n + 1}</div>`, [26, 26])) } },
+      { id: 'tostop', group: 'Ride', label: 'To stop 1 · «Կանգառ 1-ում եմ»', note: 'In progress, a stop ahead. One 76px tap button; no slide, no second button. The head address is the stop, not the destination',
+        html: () => `<div class="map" id="map"></div>${guide(450, 'Սայաթ-Նովա պող.')}${fab}${sheet(`${legs(['done', 'now', '', ''], 'Կանգառ 1 / 2')}
+          <div class="head"><div><div class="eyebrow"><span class="d"></span>1,2 կմ · 9:49</div><div class="addr">${STOPS[0].a}</div></div><div class="big">3<small>րոպե</small></div></div>
+          ${tools()}${go('Կանգառ 1-ում եմ')}`)}`, map: rideMap(.12, 0) },
+      { id: 'atstop', group: 'Ride', label: 'At stop 1 · free waiting', note: 'UX2-14. The wait meter shows the free minutes running out; the one button is «Շարունակել»',
+        html: () => `<div class="map" id="map"></div>${fab}${sheet(`${legs(['done', 'now', '', ''], 'Կանգառ 1-ում')}
+          <div class="head"><div><div class="eyebrow">Սպասում եք կանգառում</div><div class="addr">${STOPS[0].a}</div></div><div class="big">01:12</div></div>
+          <div class="stopnote">${i('message-square')}${STOPS[0].note}</div>
+          <div class="wait" role="meter" aria-label="Անվճար սպասում, մնաց 1 րոպե 48 վայրկյան" aria-valuemin="0" aria-valuemax="180" aria-valuenow="72"><div class="bar"><i style="width:40%"></i></div><div class="lbls"><span>Անվճար՝ 3:00</span><span>հետո՝ 50 ֏ / րոպե</span></div></div>
+          ${tools()}${go('Շարունակել', 'arrow-right')}`)}`, map: rideMap(.3, 0) },
+      { id: 'atstop-paid', group: 'Ride', label: 'At stop 1 · paid waiting', note: 'Past the free minutes: clock and bar turn amber and the line says the amount. Word + number + colour',
+        html: () => `<div class="map" id="map"></div>${fab}${sheet(`${legs(['done', 'now', '', ''], 'Կանգառ 1-ում')}
+          <div class="head"><div><div class="eyebrow">Վճարովի սպասում</div><div class="addr">${STOPS[0].a}</div></div><div class="big paid">04:24</div></div>
+          <div class="wait" role="meter" aria-label="Վճարովի սպասում, 1 րոպե 24 վայրկյան, 70 դրամ"><div class="bar"><i style="width:68%"></i><i class="paid" style="width:32%"></i></div><div class="lbls"><span>Անվճարն ավարտվեց 3:00-ին</span><span><b>Վճարովի՝ 1:24 · +70 ֏</b></span></div></div>
+          ${tools()}${go('Շարունակել', 'arrow-right')}`)}`, map: rideMap(.3, 0) },
+      { id: 'tostop2', group: 'Ride', label: 'To stop 2', note: 'The same button, the next number. Stop 1 is greyed on the map and ticked on the strip',
+        html: () => `<div class="map" id="map"></div>${guide(300, 'Բաղրամյան պող.', 'corner-up-left')}${fab}${sheet(`${legs(['done', 'done', 'now', ''], 'Կանգառ 2 / 2')}
+          <div class="head"><div><div class="eyebrow"><span class="d"></span>1,4 կմ · 9:56</div><div class="addr">${STOPS[1].a}</div></div><div class="big">4<small>րոպե</small></div></div>
+          ${tools()}${go('Կանգառ 2-ում եմ')}`)}`, map: rideMap(.45, 1) },
+      { id: 'tob', group: 'Ride', label: 'Last leg · slide «Ավարտել»', note: 'Every stop behind: only now does the finish slide appear, in the same spot',
+        html: () => `<div class="map" id="map"></div>${guide(650, 'Կոմիտասի պող.')}${fab}${sheet(`${legs(['done', 'done', 'done', 'now'], 'Դեպի նպատակակետ')}
+          <div class="head"><div><div class="eyebrow"><span class="d"></span>1,6 կմ · 10:04 · 1 770 ֏</div><div class="addr">${RD.drop}</div></div><div class="big">4<small>րոպե</small></div></div>
+          ${tools()}${slide('Ավարտել')}`)}`, map: rideMap(.7, 2) },
+      { id: 'skip', group: 'Ride', label: 'More → skip a stop', note: 'Skipping is behind More, with a reason; the dispatcher sees it. Parked-tier sheet over a dimmed screen',
+        html: () => `<div class="map" id="map" data-overlay aria-hidden="true"></div><div class="scrim"></div>${fab}
+          <section class="sheet" id="sheet" style="opacity:.0;pointer-events:none">${go('x')}</section>
+          <section class="sheet top" role="dialog" aria-label="Բաց թողնե՞լ կանգառ 2-ը"><div class="grabber"></div>
+            <div class="stitle">Բաց թողնե՞լ կանգառ 2-ը</div><div class="shint">${STOPS[1].a} · ընտրեք պատճառը, դիսպետչերը կտեսնի</div>
+            <button class="reason">Ուղևորը խնդրեց${i('chevron-right')}</button><button class="reason">Կանգառը փակ է / հնարավոր չէ կանգնել${i('chevron-right')}</button><button class="reason">Այլ պատճառ${i('chevron-right')}</button>
+            <button class="btn-text" style="margin-top:var(--s2)">${i('chevron-left')}Հետ</button></section>`, map: rideMap(.45, 1) },
+      { id: 'changed', group: 'Route changed', label: 'Changed · just now (haptic + tone)', note: 'UX2-15. The rider added a stop in the app at 9:48. Banner over the guidance for 8 s, naming the change and the new price; the head flashes once; the button already points to the right place',
+        html: () => `<div class="map" id="map"></div><div class="rchg" role="alert"><span class="ic">${i('map-pin-plus')}</span><div><b>Նոր կանգառ</b><span>Մալաթիա շուկա · 3-րդ</span><small>Ուղևորը · 9:48 · գինը՝ 1 770 → 1 970 ֏</small></div><span class="hap">${i('vibrate')}</span></div>${fab}
+          ${sheet(`${legs(['done', 'done', 'done', 'now'], 'Կանգառ 3 / 3').replace('<span class="n b now">Բ</span>', '<span class="n now">3</span><span class="ln"></span><span class="n b">Բ</span>')}
+          <div class="head hl"><div><div class="eyebrow"><span class="d"></span>0,9 կմ · 10:01</div><div class="addr">Մալաթիա շուկա</div></div><div class="big">3<small>րոպե</small></div></div>
+          ${tools()}${go('Կանգառ 3-ում եմ')}`)}`, map: rideMap(.7, 2, { extra: .86 }) },
+      { id: 'changed-settled', group: 'Route changed', label: 'Changed · settled line', note: 'After 8 s the banner is gone; one line stays in the sheet and clears at the next stop. A second change replaces it (never stacks)',
+        html: () => `<div class="map" id="map"></div>${guide(400, 'Սեբաստիա փ.')}${fab}${sheet(`<div class="chgline" role="status">${i('map-pin-plus')}Նոր կանգառ՝ Մալաթիա շուկա · +200 ֏<span class="tm">9:48</span></div>
+          ${legs(['done', 'done', 'done', 'now'], 'Կանգառ 3 / 3').replace('<span class="n b now">Բ</span>', '<span class="n now">3</span><span class="ln"></span><span class="n b">Բ</span>')}
+          <div class="head"><div><div class="eyebrow"><span class="d"></span>0,7 կմ · 10:01</div><div class="addr">Մալաթիա շուկա</div></div><div class="big">2<small>րոպե</small></div></div>
+          ${tools()}${go('Կանգառ 3-ում եմ')}`)}`, map: rideMap(.74, 2, { extra: .86 }) },
+    ],
+  })
+</script>
+</body>
+</html>

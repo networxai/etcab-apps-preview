@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review mockups · 4 Nov</title>
+<link rel="stylesheet" href="console/console.css">
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="kit.js"></script>
+<style>
+  /* Index of the mockups drawn after the 3 Nov team review. Console look (console.css tokens), scrolls like a document. */
+  html, body { height: auto; overflow: auto; }
+  body { padding: 32px 24px 64px; }
+  .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+  header h1 { font: 600 28px/36px var(--font); }
+  header p { font: var(--c-body); color: var(--ink-muted); margin-top: 6px; max-width: 820px; }
+  header .row-flex { margin-top: 12px; gap: 8px; }
+  h2.sec { font: var(--c-title); display: flex; align-items: center; gap: 10px; }
+  h2.sec .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--surface); font: 600 14px/1 var(--mono); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  a.tile { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e1); text-decoration: none; color: var(--ink); }
+  a.tile:hover { box-shadow: var(--e2); }
+  a.tile .h { display: flex; align-items: center; gap: 8px; font: var(--c-head); }
+  a.tile .h svg { color: var(--ink-faint); }
+  a.tile .h .end { margin-left: auto; }
+  a.tile p { font: var(--c-body); color: var(--ink-muted); }
+  a.tile .ids { display: flex; flex-wrap: wrap; gap: 4px; }
+  a.tile .f { font: 400 12px/16px var(--mono); color: var(--ink-faint); }
+  .surf { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-pill); font: var(--c-label); }
+  .surf.c { background: var(--info-soft); color: var(--info); } .surf.d { background: var(--brand-tint); color: var(--brand-text); } .surf.r { background: var(--warning-surface); color: var(--warning); }
+  .rules { padding: 14px 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e1); font: var(--c-body); }
+  .rules li { margin: 4px 0 0 18px; color: var(--ink-muted); } .rules b { color: var(--ink); }
+  body > a[href*="index.html#"] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap" id="w"></div>
+<script>
+  const C = 'console/', A = '', th = `?theme=${THEME}`
+  const tile = (href, surf, title, desc, ids, icon) => `<a class="tile" href="${href}${href.includes('2026-10-09-apps') ? '' : th}"><span class="h"><i data-lucide="${icon}"></i>${title}<span class="end surf ${surf[0]}">${surf}</span></span>
+    <p>${desc}</p><span class="ids">${ids.map((x) => `<span class="tag">${x}</span>`).join('')}</span><span class="f">${href.split('/').pop()}</span></a>`
+  const S = { c: 'c', d: 'd', r: 'r' }
+  const sec = (n, t, tiles) => `<section><h2 class="sec"><span class="n">${n}</span>${t}</h2><div class="grid" style="margin-top:12px">${tiles.join('')}</div></section>`
+  document.getElementById('w').innerHTML = `
+    <header><h1>Մոկապներ՝ 3 նոյեմբերի քննարկումից հետո</h1>
+      <p>Դիզայների մոկապներ՝ նույն ոճով, ինչ console v2-ը և apps v2-ը։ Ամեն էջ ունի իր վիճակները (console-ում՝ «Mockup ·» վերևում, հավելվածներում՝ կոճակների շարք), լուսավոր և մութ թեմա (վարորդի համար՝ նաև «Sun»), և «Սպեկ» բաժին, որտեղ գրված է ինչպես է աշխատում։ Կոդ չկա. սա այն է, ինչի հետ կհամեմատվի իրական էկրանը։</p>
+      <div class="row-flex"><a class="btn secondary s" href="?theme=light">Լուսավոր</a><a class="btn secondary s" href="?theme=dark">Մութ</a></div></header>
+    <div class="rules"><b>Բոլոր էջերի համար գործող կանոններ</b><ul>
+      <li><b>Ոչ մի կողմ չի տեսնում մյուսի համարը։</b> Ուղևորը վարորդինը չի տեսնում, վարորդը (ավտոպարկի թե գործընկեր)՝ ուղևորինը։ Ամեն «Զանգել» գնում է ընկերության համարով (PBX). ներքին համարների տեղը գծիկավոր շրջանակ է, մինչև սխեման կքննարկենք։</li>
+      <li>Հայերենը առաջինն է. երկար ռուսերեն տողերը ստուգված են նոր պատվերի ձևում (Mockup → Ռուսերեն)։</li>
+      <li>Վարորդի հավելվածում՝ մեկ գլխավոր կոճակ ամեն պահին, 76 px։ Console-ում՝ ոչ մի մոդալ զանգի ընթացքում, վտանգավոր գործողությունները՝ տեսանելի և երկու քայլով։</li></ul></div>
+    ${sec(1, 'Մի քանի կանգառ՝ երեք մակերեսներում (S-1)', [
+      tile(C + '2026-11-04-stops-intake.html', 'console', 'Նոր պատվեր · Ա · 1 · 2 · Բ', 'Կանգառները մեկ գծի վրա, քարտեզի համարներով։ Ընտրված չլինելը՝ սխալ դաշտում, պատվերը չի ստեղծվում։ Ֆոկուս ավելացնելիս/հեռացնելիս։ 8 վիճակ, ներառյալ ռուսերեն։', ['UX2-2', 'UX2-10', 'UX2-11'], 'route'),
+      tile(C + '2026-11-04-stops-queue.html', 'console', 'Հերթի պիտակ, պատվերի երթուղի, նախնական', 'Կանգառի պիտակը տողում։ Երթուղու խմբագիր՝ Ա-ով և Բ-ով, գնի դիտում, amber/կապույտ/կարմիր ճիշտ տեղում։ Նախնական պատվերի կանգառներ։', ['UX2-12', 'UX2-13', 'UX2-20'], 'list'),
+      tile(A + '2026-11-04-driver-stops.html', 'driver', 'Վարորդ · առաջարկ և ուղևորություն', '«+2 կանգառ» առաջարկում։ Մեկ փոփոխվող կոճակ՝ «Կանգառ 1-ում եմ» → «Շարունակել» → «Ավարտել»։ Սպասման ժամացույց՝ անվճարի ավարտով։ Երթուղին փոխվեց՝ զգացվում, անվանվում, մաքրվում։', ['UX2-3', 'UX2-5', 'UX2-14', 'UX2-15'], 'car'),
+      tile(A + '2026-11-04-rider-stops.html', 'rider', 'Ուղևոր · որոնում, պատվեր, ուղևորություն', 'Կանգառներ 44 px բռնակով, քաշել և VoiceOver։ «Պատվիրել»-ը հիշում է մեկնաբանությունը և վճարումը։ Համարակալված կանգառներ ուղևորության ընթացքում։', ['UX2-16', 'UX2-21', 'UX2-23'], 'smartphone'),
+    ])}
+    ${sec(2, 'Ուղևորության կենդանի հղում (FEAT-3)', [
+      tile(A + '2026-11-04-trip-share.html', 'rider', 'Հանրային էջ՝ ընտանիքի համար', 'Մեքենան քարտեզում, պետհամար, գույն, ժամանում, կանգառներ։ Կապը կորել է, բեռնում, ավարտված, չեղարկված, ժամկետանց։ Ոչ մի հեռախոսահամար, բացի օֆիսի և 112-ի։', ['FEAT-3', 'HOLE-14'], 'share-2'),
+    ])}
+    ${sec(3, 'Խնդիր և մոռացված իր (FEAT-4)', [
+      tile(A + '2026-11-04-rider-support.html', 'rider', 'Ուղևոր · «Խնդիր ունեմ», մոռացված իր, զանգ', 'Մուտք պատմությունից, մոռացված իրի ձև և կարգավիճակ, գնի բողոք, անվտանգություն (112 առաջինը), զանգ վարորդին ընկերության միջոցով։', ['FEAT-4', 'PBX'], 'life-buoy'),
+      tile(A + '2026-11-04-driver-support.html', 'driver', 'Վարորդ · զանգ, մոռացված իր', 'Զանգ ուղևորին ընկերության համարով։ Օֆիսը հարցնում է մոռացված իրի մասին («Գտա» / «Չկա»՝ կանգնած)։ Վարորդը գտավ իր։', ['FEAT-4', 'HOLE-6', 'PBX'], 'headset'),
+      tile(C + '2026-11-04-issues.html', 'console', 'Console · Դիմումներ', '«Հարցումներ»-ում նոր ներդիր։ Մոռացված իր, գնի բողոք, անվտանգություն (15 ր), վարորդը գտավ։ «Կապել երկուսին» PBX-ով։ Դատարկ, բեռնում, սխալ։', ['FEAT-4', 'HOLE-9'], 'inbox'),
+    ])}
+    ${sec(4, 'Գումարային ճշգրտումներ (FEAT-14)', [
+      tile(C + '2026-11-04-money-adjustments.html', 'console', 'Console · Ճշգրտումներ', 'Պարտքի զիջում, կանխիկ ստացված պարտք, գնի ճշգրտում։ Պատճառը պարտադիր, «Ինչ կփոխվի» բլոկ, երկու քայլով հաստատում, մատյան, առանձին իրավունք money.adjust։', ['FEAT-14', 'HOLE-4', 'HOLE-9'], 'scale'),
+    ])}
+    ${sec(5, 'Console-ի ահազանգեր', [
+      tile(C + '2026-11-04-alerts.html', 'console', 'Ձայներ, SOS, խնդիրների գիծ', 'Ձայն ըստ իրադարձության՝ «Փորձել» կոճակով, SOS-ը կողպված միացված։ Մի քանի SOS միաժամանակ, «Լուծված է» երկու քայլով, մեքենայի հիմիկվա դիրքը։ Խնդիրները խմբավորված և սահմանափակ։', ['UX2-4', 'UX2-6', 'UX2-7', 'UX2-9', 'S-5', 'S-6'], 'siren'),
+    ])}
+    ${sec(6, 'Վթարային պահեր (FEAT-11)', [
+      tile(A + '2026-11-04-rider-support.html#outage', 'rider', 'Ուղևոր · «Զանգել օֆիս»', 'Երբ մեր սերվերը չի պատասխանում՝ ներքևի թերթ օֆիսի համարով (ներկառուցված հավելվածում)։ Նաև Հաշիվ → Օգնություն։', ['FEAT-11'], 'phone'),
+      tile(A + '2026-11-04-driver-support.html#offline-list', 'driver', 'Վարորդ · նախնական պատվերներ առանց կապի', 'Ընդունված նախնական պատվերները պահված հեռախոսում, «Ճանապարհին եմ»՝ հերթագրված, «Զանգել օֆիս»՝ առանց ինտերնետի։', ['FEAT-11'], 'cloud-off'),
+    ])}`
+  if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.75 } })
+</script>
+</body>
+</html>

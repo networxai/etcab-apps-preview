@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiscal receipts</title>
+<link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="corporate.css">
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../kit.js"></script>
+<script src="console.js"></script>
+<script src="console-audit.js"></script>
+<style>
+  /* «Ֆիսկալ կտրոններ» (Ֆինանսներ) — DRAWN AHEAD: no fiscal API in ETCAB yet. One row per completed ride that ETAPI files
+     (ETAPI = the fleet's Tax Service + Idram service, ~/projects/ETAPI orders.tax_status): every NON-COMPANY ride. Card,
+     Apple Pay, Google Pay and NFC · POS are filed at once (CASHLESS / CASHLESS_POS) with an Idram payout to the driver;
+     cash after ETAPI's 24 h hold (CASH), no payout; company rides are never sent (one line points to «Ըստ ամսի»).
+     The amount on the receipt is the fare alone: the 2 % service fee is the fleet's own income, on our receipt only.
+     Four states, the same words as rides-pay.js and requests.html?tab=fiscal: Թողարկված (ETAPI success) · Սպասում է
+     (pending / held / submitted / pending_approval, the reason on line 2) · Չթողարկվեց (failed; skipped_no_tin is amber,
+     a missing fact, not a fault) · Հետկանչված (ETAPI revert: a second receipt cancels the first; there are no refunds to
+     riders, owner 15 Oct, so a revert is a correction, done in ETAPI). Failed rows sit on top, whatever the sort (§9:
+     what needs a human never falls below the fold). Retry and «mark issued by hand» are one click deep in the panel.
+     ?state= (none) R-20352 issued · failed · retry · manual · reverted · export · empty · load · err */
+  .content { grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: minmax(0, 1fr); }
+  @media (max-width: 1400px) { .content { grid-template-columns: minmax(0, 1fr) 372px; } .hide-s { display: none; } }
+  .fl .input .val { white-space: nowrap; }
+  .win { display: flex; align-items: center; gap: 16px; padding: 8px var(--inset); border-bottom: 1px solid var(--line-soft); font: var(--c-small); color: var(--ink-muted); flex: none; white-space: nowrap; overflow: hidden; }
+  .win b { font: 600 13px/18px var(--mono); color: var(--ink); }
+  .win a { color: var(--brand-text); text-decoration: none; font-weight: 500; margin-left: auto; display: inline-flex; gap: 4px; align-items: center; }
+  .win a svg { width: 14px; height: 14px; }
+  .grp-h { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 var(--inset); background: var(--surface); border-bottom: 1px solid var(--line-soft); font: 600 12px/16px var(--font); color: var(--ink-muted); }
+  .grp-h.bad { color: var(--danger-c); }
+  .grp-h .n { font: 500 12px/16px var(--mono); color: var(--ink-faint); }
+  .ft td { height: 48px; }
+  .ft td:first-child { position: relative; }
+  .ft tr.f-bad td:first-child { box-shadow: inset 3px 0 0 var(--lane-problems); }
+  .ft tr.f-warn td:first-child { box-shadow: inset 3px 0 0 var(--warning); }
+  .ft tr.on td:first-child { box-shadow: inset 3px 0 0 var(--brand-vivid); }
+  .ft tr.rev td { color: var(--ink-faint); }
+  .two { display: flex; flex-direction: column; min-width: 0; }
+  .two b { font: var(--c-strong); overflow: hidden; text-overflow: ellipsis; }
+  .two span { font: var(--c-small); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; }
+  .two .mono { font-size: 12px; }
+  .pm { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .pm svg { width: 14px; height: 14px; color: var(--ink-muted); }
+  .pm.sw { font-weight: 500; }
+  .st { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+  .st .pill { height: 20px; }
+  .st span.s { font: var(--c-small); color: var(--ink-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .ptr { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 var(--inset); border-bottom: 1px solid var(--line-soft); text-decoration: none; color: var(--ink-muted); font: var(--c-body); }
+  .ptr:hover { background: var(--surface-alt); }
+  .ptr svg { width: 16px; height: 16px; } .ptr .n { margin-left: auto; color: var(--brand-text); font-weight: 500; }
+  /* Detail */
+  .dp2 .hd { padding: 14px var(--inset) 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; flex: none; }
+  .dp2 .hd .k { font: var(--c-label); color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+  .dp2 .hd .k svg { width: 14px; height: 14px; }
+  .dp2 .hd h2 { font: 600 18px/24px var(--mono); grid-column: 1; white-space: nowrap; }
+  .dp2 .hd h2.rv { text-decoration: line-through; color: var(--ink-muted); }
+  .dp2 .hd .meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font: var(--c-small); color: var(--ink-muted); flex-wrap: wrap; }
+  .dp2 .hd .x { grid-row: 1 / span 2; grid-column: 2; }
+  .kv { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 6px 12px; font: var(--c-body); margin-top: 8px; }
+  .kv dt { color: var(--ink-muted); white-space: nowrap; }
+  .kv dt small, .kv dd small { display: block; font: var(--c-small); color: var(--ink-faint); white-space: normal; }
+  .kv dd { min-width: 0; overflow-wrap: anywhere; }
+  .kv dd .mono { font-size: 13px; }
+  .kv dd a { color: var(--brand-text); text-decoration: none; font-weight: 500; }
+  .kv .tag { height: 20px; }
+  .tl2 { list-style: none; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; font: var(--c-body); }
+  .tl2 li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
+  .tl2 .mono { color: var(--ink-muted); font-size: 12px; }
+  .tl2 li.bad span:last-child { color: var(--danger-c); }
+  .acts2 { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px var(--inset); border-top: 1px solid var(--line-soft); flex: none; }
+  .acts2 .notice { width: 100%; }
+  .acts2 a.btn { text-decoration: none; }
+  .acts2 .hint { width: 100%; margin-top: 0; }
+  .man { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 10px 12px; width: 100%; padding: 12px; border-radius: var(--r-card); background: var(--surface-alt); }
+  .man .full { grid-column: 1 / -1; }
+  .man h4 { font: var(--c-head); grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
+  .man .row { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+  .man .row .faint { margin-right: auto; font: var(--c-small); white-space: normal; }
+  .sk { display: block; height: 12px; border-radius: 4px; background: var(--surface-3); animation: skp 1.4s ease-in-out infinite; }
+  @keyframes skp { 50% { opacity: .5; } } @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+  .blk.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 28px 16px; }
+  .blk.empty svg { width: 24px; height: 24px; color: var(--ink-faint); }
+  .blk.empty b { font: var(--c-head); } .blk.empty span { font: var(--c-small); color: var(--ink-muted); max-width: 420px; }
+  .btn[aria-disabled="true"] { opacity: .55; cursor: default; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="main">
+    <header class="bar">
+      <span class="crumb">Ֆինանսներ <i data-lucide="chevron-right"></i></span><h1>Ֆիսկալ կտրոններ</h1><span class="crumb num" id="crumb"></span>
+      <div class="live"></div>
+    </header>
+    <div class="content">
+      <section class="card fl" aria-labelledby="t1">
+        <h2 id="t1" class="sr">Կտրոնների ցանկ</h2>
+        <div id="tools"></div>
+        <div class="scroll-y grow" id="list" data-truncate></div>
+      </section>
+      <aside class="card dp2" aria-label="Ընտրված կտրոնը" id="dp"></aside>
+    </div>
+  </div>
+</div>
+<script>
+  shell('fiscal')
+  const ST = mockStates([['', 'Լրիվ'], ['failed', 'Չթողարկվեց · Կրկնել'], ['retry', 'Կրկնվում է'], ['manual', 'Խմբագրում · ձեռքով'], ['reverted', 'Հետկանչված'],
+    ['export', 'Արտահանում'], ['empty', 'Դատարկ'], ['load', 'Բեռնվում է'], ['err', 'Սխալ']])
+  const F = ECO.FISCAL
+  const PAY = { cash: ['banknote', 'Կանխիկ', 'CASH'], card: ['credit-card', 'Քարտ', 'CASHLESS'], applepay: ['smartphone', 'Apple Pay', 'CASHLESS'],
+    googlepay: ['smartphone', 'Google Pay', 'CASHLESS'], nfc: ['smartphone-nfc', 'NFC · POS', 'CASHLESS_POS'] }
+  /* [ride, ended, driver, driverTin, method, fare, state, receipt, line-2, from-method]. Today = 9 Oct (pages after dispatch read 14:26).
+     Rides, drivers, methods and fares are rides.html / rides-pay.js's; R-2402 is requests.html's; 2417 is ECO.FISCAL's. */
+  const ROWS = {
+    fix: [
+      ['20409', '14:15', 'Կարեն Մելքոնյան', '24519033', 'googlepay', 1900, 'failed', null, 'ՊԵԿ-ը չպատասխանեց · 3 փորձ · 14:21'],
+      ['2402', 'Երեկ 09:31', 'Գագիկ Ավետիսյան', '27730415', 'cash', 1300, 'failed', null, 'ՊԵԿ-ը չպատասխանեց · 3 փորձ · 09:36'],
+      ['20311', '08:52', 'Մարինե Գևորգյան', null, 'card', 1400, 'notin', null, 'Վարորդի քարտում ՀՎՀՀ չկա'],
+    ],
+    today: [
+      ['20430', '14:22', 'Սուրեն Մկրտչյան', '30117462', 'card', 1300, 'issued', 'RI-8D2M7K3', 'Idram՝ վճարված'],
+      ['20428', '14:09', 'Նարեկ Հովհաննիսյան', '25586120', 'applepay', 2000, 'issued', 'RI-8D2M6W1', 'Idram՝ վճարված'],
+      ['20424', '13:56', 'Լիլիթ Մանուկյան', '28840193', 'cash', 900, 'held', null, '24 ժ պահում · վաղը 13:56-ից'],
+      ['20417', '13:44', 'Արմեն Գրիգորյան', '22947718', 'cash', 1200, 'held', null, '24 ժ պահում · վաղը 13:44-ից'],
+      ['20402', '13:41', 'Լիլիթ Մանուկյան', '28840193', 'nfc', 2100, 'held', null, 'ACBA քաղվածքում դեռ չկա'],
+      ['20385', '12:58', 'Գագիկ Ավետիսյան', '27730415', 'card', 1500, 'issued', 'RI-8D2M5V8', 'Idram՝ վճարված'],
+      ['20377', '12:49', 'Արմեն Գրիգորյան', '22947718', 'nfc', 5200, 'issued', 'RI-8D2M5Q7', 'Idram՝ վճարված', 'cash'],
+      ['20369', '12:06', 'Էդգար Պողոսյան', '29315507', 'cash', 1600, 'held', null, '24 ժ պահում · վաղը 12:06-ից'],
+      ['20361', '11:52', 'Նարեկ Հովհաննիսյան', '25586120', 'cash', 2400, 'held', null, '24 ժ պահում · վաղը 11:52-ից', 'nfc'],
+      ['20352', '11:17', 'Տիգրան Աբրահամյան', '31028844', 'card', 1800, 'issued', 'RI-8D2M41C', 'Idram՝ վճարված'],
+      ['20344', '10:44', 'Գագիկ Ավետիսյան', '27730415', 'cash', 1000, 'held', null, 'Ուղևորը պարտք է · վճարելուց հետո', 'card'],
+      [F.ride, '9:51', F.driver, F.driverTin, 'cash', 1100, 'held', null, '24 ժ պահում · վաղը 9:51-ից'],
+    ],
+    yest: [
+      ['2398', '22:40', 'Սուրեն Մկրտչյան', '30117462', 'cash', 1100, 'issued', 'RI-7F2X81L', 'այսօր 22:40-ին՝ 24 ժ-ից հետո'],
+      ['2391', '21:15', 'Դավիթ Կարապետյան', '26604281', 'googlepay', 3400, 'issued', 'RI-7F2W09D', 'Idram՝ վճարված'],
+      ['2386', '20:02', 'Տիգրան Աբրահամյան', '31028844', 'card', 1700, 'issued', 'RI-7F2V44T', 'Idram՝ վճարված'],
+      ['2377', '18:31', 'Կարեն Մելքոնյան', '24519033', 'card', 2200, 'reverted', 'RI-7E9Q20M', 'Կրկնակի ուղարկում · RI-7E9Q20R'],
+      ['2369', '17:48', 'Էդգար Պողոսյան', '29315507', 'cash', 900, 'issued', 'RI-7F2T12C', 'այսօր 17:48-ին՝ 24 ժ-ից հետո'],
+    ],
+  }
+  const TONE = { issued: ['ok', 'check', 'Թողարկված'], held: ['', 'clock', 'Սպասում է'], sent: ['', 'send', 'Ուղարկված'], failed: ['bad', 'circle-alert', 'Չթողարկվեց'],
+    notin: ['warn', 'triangle-alert', 'ՀՎՀՀ չկա'], reverted: ['', 'undo-2', 'Հետկանչված'] }
+  const SEL = ST === 'failed' || ST === 'retry' || ST === 'manual' ? '20409' : ST === 'reverted' ? '2377' : '20352'
+  const short = (n) => n.split(' ')[0] + ' ' + n.split(' ')[1][0] + '.'
+  const meth = (m, from) => from
+    ? `<span class="pm sw" title="${PAY[from][1]} → ${PAY[m][1]} · վարորդը"><i data-lucide="repeat"></i>${PAY[from][1].replace(' · POS', '')} → ${PAY[m][1].replace(' · POS', '')}</span>`
+    : `<span class="pm"><i data-lucide="${PAY[m][0]}"></i>${PAY[m][1]}</span>`
+  const row = (r) => {
+    let [id, t, drv, tin, m, fare, s, no, sub, from] = r
+    if (id === '20409' && ST === 'retry') { s = 'sent'; sub = 'Ուղարկվեց ETAPI-ին · 14:26' }
+    const [tone, ic, w] = TONE[s]
+    return `<tr class="${id === SEL ? 'on' : ''}${s === 'failed' ? ' f-bad' : s === 'notin' ? ' f-warn' : ''}${s === 'reverted' ? ' rev' : ''}">
+      <td>${t.startsWith('Երեկ') ? `<span class="two"><b class="mono" style="font-weight:400">${t.slice(5)}</b><span>երեկ</span></span>` : `<span class="mono">${t}</span>`}</td><td><a class="nm mono" href="rides.html?theme=${THEME}" style="font-weight:500">R-${id}</a></td>
+      <td><span class="two"><b>${short(drv)}</b><span class="mono">${tin ? 'ՀՎՀՀ ' + tin : '<span style="color:var(--warning)">ՀՎՀՀ՝ —</span>'}</span></span></td>
+      <td><span class="two"><span style="color:var(--ink);font:var(--c-body)">${meth(m, from)}</span><span class="mono">${PAY[m][2]}</span></span></td>
+      <td class="m">${ECO.num(fare)}</td>
+      <td><span class="st"><span class="pill ${tone}"><i data-lucide="${ic}"></i>${w}</span><span class="s">${no ? `<span class="mono">${no}</span> · ` : ''}${sub}</span></span></td></tr>`
+  }
+  const gh = (l, n, cls) => `<tr><td colspan="6" style="padding:0;height:auto;border:0"><div class="grp-h ${cls || ''}">${l}<span class="n">${n}</span></div></td></tr>`
+  const sel = (label, v, w) => `<div class="input" style="width:${w}px;flex:none" role="combobox" aria-label="${label}"><span class="val">${v}</span><i data-lucide="chevrons-up-down"></i></div>`
+  const EMPTY = ST === 'empty', LOAD = ST === 'load'
+  const C = EMPTY ? [0, 0, 0, 0, 0] : [702, 638, 59, 3, 2]
+  document.getElementById('crumb').textContent = LOAD ? '' : EMPTY ? '0' : '702 · 7 օր'
+  const busy = ST === 'export'
+  /* Two filter lines, every filter visible (no «more filters» drawer): search + method + driver + export, then state +
+     period. The period is one combobox (Այսօր · Երեկ · 7 օր · 30 օր · Ընտրել օրերը, a from–to row inline) so the state
+     segment keeps its words at 1366. */
+  document.getElementById('tools').innerHTML = `
+    <div class="filters">
+      <div class="input" style="flex:1;min-width:196px"><i data-lucide="search"></i><span class="val ph">Պատվեր, կտրոն, ՀՎՀՀ</span><span class="kbd">/</span></div>
+      ${sel('Եղանակ', 'Բոլոր եղանակները', 164)}${sel('Վարորդ', 'Բոլոր վարորդները', 164)}
+      <span class="xp"><button class="btn ghost s" aria-label="Արտահանել Excel" ${busy ? 'aria-disabled="true" aria-busy="true"' : ''}><i data-lucide="${busy ? 'loader' : 'file-spreadsheet'}"></i>Excel</button><button class="btn ghost s" aria-label="Արտահանել CSV">CSV</button></span>
+    </div>
+    <div class="filters">
+      <div class="seg" role="radiogroup" aria-label="Վիճակ"><button class="on" role="radio" aria-checked="true">Բոլորը <span class="c num">${C[0]}</span></button><button role="radio" aria-checked="false">Թողարկված <span class="c num">${C[1]}</span></button><button role="radio" aria-checked="false">Սպասում է <span class="c num">${C[2]}</span></button><button role="radio" aria-checked="false"${C[3] ? ' style="color:var(--danger-c)"' : ''}>${C[3] ? '<i data-lucide="circle-alert"></i>' : ''}Չթողարկվեց <span class="c num">${C[3]}</span></button><button role="radio" aria-checked="false">Հետկանչված <span class="c num">${C[4]}</span></button></div>
+      <span class="grow"></span>
+      <div class="input" style="width:150px;flex:none" role="combobox" aria-label="Ժամանակահատված"><i data-lucide="calendar-range"></i><span class="val">${EMPTY ? '<span class="mono">01–02.09</span>' : 'Վերջին 7 օր'}</span><i data-lucide="chevrons-up-down"></i></div>
+    </div>
+    ${busy ? `<div class="win" role="status"><i data-lucide="loader" style="width:14px;height:14px"></i>Excel-ը պատրաստվում է · <b>702</b> կտրոն · 03.10–09.10 · ընթացիկ զտիչներով</div>` : ''}
+    ${LOAD || EMPTY || busy ? '' : `<div class="win"><span><b>03.10–09.10</b></span><span>Կտրոններով՝ <b>${ECO.amd(812400)}</b></span><span class="hide-s">Idram՝ վարորդներին <b>${ECO.amd(402100)}</b></span>
+      <a href="monthly.html?theme=${THEME}" title="Ընկերության պատվերները ETAPI-ին չեն ուղարկվում"><i data-lucide="building-2"></i>Ընկերության 41 պատվեր →</a></div>`}`
+
+  const list = document.getElementById('list'), dp = document.getElementById('dp')
+  const head = `<table class="tbl ft" aria-label="Կտրոններ"><colgroup><col style="width:64px"><col style="width:84px"><col><col style="width:132px"><col style="width:84px"><col style="width:36%"></colgroup>
+    <thead><tr><th>Ավարտ</th><th>Պատվեր</th><th>Վարորդ</th><th>Եղանակ</th><th class="m">Գումար, ֏</th><th>Կտրոն</th></tr></thead><tbody>`
+  if (LOAD) {
+    list.innerHTML = head.replace('<tbody>', '<tbody aria-busy="true">') + Array.from({ length: 10 }, () => `<tr><td><i class="sk" style="width:36px"></i></td><td><i class="sk" style="width:52px"></i></td><td><i class="sk" style="width:110px"></i></td><td><i class="sk" style="width:80px"></i></td><td><i class="sk" style="width:48px;margin-left:auto"></i></td><td><i class="sk" style="width:140px"></i></td></tr>`).join('') + '</tbody></table><p class="sr" role="status">Բեռնվում է</p>'
+    dp.innerHTML = `<div class="hd"><span class="k"><i data-lucide="scroll-text"></i>ՊԵԿ կտրոն</span><i class="sk" style="width:160px;height:20px;margin-top:4px"></i></div><div class="blk">${[0, 1, 2, 3, 4].map(() => '<i class="sk" style="width:100%;margin:8px 0"></i>').join('')}</div>`
+  } else if (EMPTY) {
+    list.innerHTML = `<div class="blk empty"><i data-lucide="scroll-text"></i><b>Այս օրերին կտրոն չկա</b><span>Կտրոնը հայտնվում է պատվերն ավարտվելուն պես՝ անկանխիկը անմիջապես, կանխիկը՝ ETAPI-ի 24 ժ պահումից հետո։ Ընկերության պատվերները ETAPI-ին չեն ուղարկվում։</span><button class="btn secondary s" style="margin-top:8px">Վերջին 7 օրը</button></div>`
+    dp.innerHTML = `<div class="blk empty" style="margin:auto var(--inset)"><i data-lucide="mouse-pointer-click"></i><b>Ընտրեք կտրոն</b><span>Մանրամասները՝ այստեղ</span></div>`
+  } else {
+    list.innerHTML = (ST === 'err' ? `<div style="padding:10px var(--inset);border-bottom:1px solid var(--line-soft)"><div class="notice red" role="alert"><i data-lucide="circle-alert"></i><span class="grow"><b>Չհաջողվեց թարմացնել</b> · ցուցադրված է <span class="mono">14:20</span>-ի վիճակը</span><button class="btn secondary s"><i data-lucide="rotate-cw"></i>Կրկնել</button></div></div>` : '')
+      + `<div>` + head
+      + gh('Պետք է որոշում', ROWS.fix.length, 'bad') + ROWS.fix.map(row).join('')
+      + gh(ECO.DAY.today, ROWS.today.length) + ROWS.today.map(row).join('')
+      + `<tr><td colspan="6" style="padding:0;height:auto"><a class="ptr" href="monthly.html?theme=${THEME}"><i data-lucide="building-2"></i>7 ընկերության պատվեր այսօր · ETAPI-ին չի ուղարկվում · ամսվա հաշվետվությունում<span class="n">Ըստ ամսի →</span></a></td></tr>`
+      + gh(ECO.DAY.yesterday.replace('Երեկ, ', 'Երեկ · '), ROWS.yest.length) + ROWS.yest.map(row).join('') + '</tbody></table></div>'
+
+    /* ── Detail ── */
+    const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`
+    const tl = (items) => `<ul class="tl2">${items.map(([t, w, bad]) => `<li class="${bad ? 'bad' : ''}"><span class="mono">${t}</span><span>${w}</span></li>`).join('')}</ul>`
+    const tag = (t) => `<span class="tag">${t}</span>`
+    const seller = `${F.seller} · <span class="mono">${F.tin}</span><small>platformTin · Ինտեգրումներ → ETAPI</small>`
+    const rideBlk = (id, a, b, tier, q) => `<div class="blk"><h3><i data-lucide="car-taxi-front"></i>Պատվեր<a class="end" href="rides.html?theme=${THEME}&pay=${q}" style="color:var(--brand-text);text-decoration:none;font-weight:500">R-${id} →</a></h3>${kv([['Երթուղի', `${a} → ${b}`], ['Սակագին', tier]])}</div>`
+    if (SEL === '20352') {
+      dp.innerHTML = `<div class="hd"><span class="k"><i data-lucide="scroll-text"></i>ՊԵԿ կտրոն · ETAPI</span><button class="btn ghost icon s x" aria-label="Փակել (Esc)"><i data-lucide="x"></i></button>
+          <h2>RI-8D2M41C</h2><div class="meta"><span class="pill ok"><i data-lucide="check"></i>Թողարկված</span><span>9 հոկտ., <span class="mono">11:19</span></span>·<span>Տիգրան Ա.</span></div></div>
+        <div class="scroll-y grow" style="padding-bottom:12px">
+          <div class="blk"><h3><i data-lucide="receipt"></i>Կտրոն</h3>${kv([
+            ['Գումար', `<span class="mono">${ECO.amd(1800)}</span><small>միայն ուղեվարձը</small>`],
+            ['Ուղևորը վճարեց', `<span class="mono">${ECO.amd(1836)}</span><small>+${ECO.amd(36)} սպասարկման վճար՝ միայն մեր կտրոնում</small>`],
+            ['Տեսակ', `${tag('CASHLESS')} Քարտ <span class="mono faint">·· 7731</span>`],
+            ['Եկամտի աղբյուր', `${tag('FROM_INDIVIDUAL')}<small>ֆիզիկական անձից</small>`],
+            ['Վաճառող', seller],
+            ['Վարորդ', `Տիգրան Աբրահամյան · <span class="mono">31028844</span><small>եկամուտը վարորդինն է</small>`],
+            ['Ուղևորություն', '<span class="mono">11:02–11:17</span>'],
+            ['Ուղարկվել է', '<span class="mono">11:17:06</span> · <span class="mono faint">msg 6f1c-09ad</span>'],
+            ['Հղում', `<a class="mono" href="#">taxservice.am/r/RI-8D2M41C</a>`]])}</div>
+          <div class="blk"><h3><i data-lucide="wallet"></i>Idram՝ վարորդին<span class="end pill ok" style="height:20px"><i data-lucide="check"></i>Վճարված</span></h3>${kv([['Գումար', `<span class="mono">${ECO.amd(1800)}</span>`], ['Գործարք', '<span class="mono">7741902210</span> · <span class="mono">11:19</span>']])}</div>
+          ${rideBlk('20352', 'Ծովակալ Իսակովի պող. 24', 'Նոր Նորք, Գայի 7', 'Eco City', 'card')}
+          <div class="blk"><h3><i data-lucide="history"></i>Ընթացք</h3>${tl([['11:17', 'Ավարտված · քարտով'], ['11:17', 'ETAPI-ն ուղարկեց ՊԵԿ'], ['11:19', 'Կտրոնը թողարկվեց'], ['11:19', 'Idram փոխանցում՝ վարորդին']])}</div>
+        </div>
+        <div class="acts2"><a class="btn secondary s" href="#"><i data-lucide="external-link"></i>Բացել կտրոնը</a><button class="btn ghost s"><i data-lucide="copy"></i>Պատճենել հղումը</button></div>`
+    } else if (SEL === '2377') {
+      dp.innerHTML = `<div class="hd"><span class="k"><i data-lucide="scroll-text"></i>ՊԵԿ կտրոն · ETAPI</span><button class="btn ghost icon s x" aria-label="Փակել (Esc)"><i data-lucide="x"></i></button>
+          <h2 class="rv">RI-7E9Q20M</h2><div class="meta"><span class="pill"><i data-lucide="undo-2"></i>Հետկանչված</span><span>8 հոկտ., <span class="mono">19:05</span></span>·<span>ETAPI-ում</span></div></div>
+        <div class="scroll-y grow" style="padding-bottom:12px">
+          <div style="margin:12px var(--inset) 0"><div class="notice neutral"><i data-lucide="info"></i><span>Հետկանչը ուղղում է, ոչ թե վերադարձ․ ուղևորին գումար չի վերադարձվում։ Հետկանչում են ETAPI-ում։</span></div></div>
+          <div class="blk"><h3><i data-lucide="receipt"></i>Կտրոն</h3>${kv([
+            ['Գումար', `<span class="mono">${ECO.amd(2200)}</span>`], ['Տեսակ', `${tag('CASHLESS')} Քարտ`], ['Վարորդ', 'Կարեն Մելքոնյան · <span class="mono">24519033</span>'],
+            ['Թողարկվել է', '<span class="mono">18:33</span> · <span class="mono">RI-7E9Q20M</span>'],
+            ['Հետկանչ', '<span class="mono">19:05</span> · <span class="mono">RI-7E9Q20R</span><small>tax_revert_receipt · ETAPI</small>'],
+            ['Պատճառ', 'Կրկնակի ուղարկում · նույն պատվերը՝ <span class="mono">RI-7E9Q1ZK</span>-ով'], ['Ով', 'Սարգիս Ա. · ETAPI ադմին']])}</div>
+          <div class="blk"><h3><i data-lucide="wallet"></i>Idram՝ վարորդին<span class="end pill ok" style="height:20px"><i data-lucide="check"></i>Մեկ անգամ</span></h3>${kv([['Գործարք', '<span class="mono">7739850144</span> · կրկնակի վճարում չի եղել']])}</div>
+          ${rideBlk('2377', 'Սայաթ-Նովա 5', 'Կասկադ', 'Eco Comfort', 'card')}
+        </div>
+        <div class="acts2"><a class="btn secondary s" href="#"><i data-lucide="external-link"></i>Հետկանչի կտրոնը</a></div>`
+    } else {
+      /* R-20409: Google Pay, the Tax Service did not answer ETAPI three times (rides-pay.js ?pay=failed). Red: something failed. */
+      const RETRY = ST === 'retry', MAN = ST === 'manual'
+      const attempts = [['14:15', 'Ավարտված · Google Pay'], ['14:15', 'ETAPI-ն ուղարկեց ՊԵԿ · պատասխան չկա', 1], ['14:17', 'Կրկին · պատասխան չկա', 1], ['14:21', 'Կրկին · պատասխան չկա · ETAPI-ն կանգնեց', 1]]
+      if (RETRY) attempts.push(['14:26', 'Անի Դ.՝ «Կրկնել» · ուղարկվեց ETAPI-ին'])
+      dp.innerHTML = `<div class="hd"><span class="k"><i data-lucide="scroll-text"></i>ՊԵԿ կտրոն · ETAPI</span><button class="btn ghost icon s x" aria-label="Փակել (Esc)"><i data-lucide="x"></i></button>
+          <h2>R-20409 · ${ECO.amd(1900)}</h2><div class="meta">${RETRY ? '<span class="pill"><i data-lucide="send"></i>Ուղարկված</span>' : '<span class="pill bad"><i data-lucide="circle-alert"></i>Չթողարկվեց</span>'}<span>9 հոկտ., <span class="mono">14:15</span></span>·<span>Կարեն Մ.</span><span class="typ partner"><i data-lucide="handshake"></i>Գործընկեր</span></div></div>
+        <div class="scroll-y grow" style="padding-bottom:12px">
+          <div class="blk"><h3><i data-lucide="receipt"></i>Կտրոն</h3>${kv([
+            ['Գումար', `<span class="mono">${ECO.amd(1900)}</span><small>միայն ուղեվարձը · ուղևորը վճարեց ${ECO.amd(1938)}</small>`],
+            ['Տեսակ', `${tag('CASHLESS')} Google Pay`], ['Եկամտի աղբյուր', tag('FROM_INDIVIDUAL')], ['Վաճառող', seller],
+            ['Վարորդ', 'Կարեն Մելքոնյան · <span class="mono">24519033</span>'], ['Կտրոնի համար', '<span class="faint">— դեռ չկա</span>']])}</div>
+          <div class="blk"><h3><i data-lucide="wallet"></i>Idram՝ վարորդին<span class="end pill" style="height:20px"><i data-lucide="clock"></i>Սպասում է</span></h3>${kv([['Գումար', `<span class="mono">${ECO.amd(1900)}</span><small>նույն ETAPI հարցումով՝ կտրոնի հետ</small>`]])}</div>
+          <div class="blk"><h3><i data-lucide="history"></i>Փորձեր</h3>${tl(attempts)}</div>
+          ${rideBlk('20409', 'Աբովյան 12', 'Երևան Մոլ', 'Eco Comfort', 'failed')}
+        </div>
+        <div class="acts2">
+          ${RETRY ? `<div class="notice neutral" role="status"><i data-lucide="send"></i><span>Ուղարկվեց ETAPI-ին · պատասխանը կգա այստեղ և ցանկում</span></div>`
+            : '<div class="notice red"><i data-lucide="circle-alert"></i><span>ՊԵԿ-ը երեք անգամ չպատասխանեց ETAPI-ին</span></div>'}
+          <button class="btn primary s" ${RETRY ? 'aria-disabled="true" aria-busy="true"' : ''}><i data-lucide="${RETRY ? 'loader' : 'rotate-cw'}"></i>${RETRY ? 'Սպասում ենք պատասխանի…' : 'Կրկնել'}</button>
+          <button class="btn secondary s" aria-expanded="${MAN}">Նշել՝ թողարկված ձեռքով</button>
+          <a class="btn ghost s" href="requests.html?theme=${THEME}&tab=fiscal">Հարցումներում →</a>
+          ${MAN ? `<div class="man" role="group" aria-labelledby="mh"><h4 id="mh"><i data-lucide="pencil"></i>Թողարկված ձեռքով</h4>
+            <div><label class="label" for="m1">Կտրոնի համար</label><div class="input focus" id="m1" role="textbox" aria-describedby="m1h"><span class="val mono">RI-8D2N0A4<span style="border-left:1.5px solid var(--ink);margin-left:1px"></span></span></div><p class="hint" id="m1h">taxservice.am-ից</p></div>
+            <div><label class="label">Ժամը</label><div class="input"><span class="val mono">14:40</span></div></div>
+            <div class="full"><label class="label">Ինչու ձեռքով</label><div class="input"><span class="val">ՊԵԿ կայքում ձեռքով մուտքագրեց հաշվապահը</span></div></div>
+            <div class="row"><span class="faint">Պահվում է մատյանում՝ Անի Դ. · ETAPI-ն այլևս չի փորձի</span><button class="btn ghost s">Չեղարկել</button><button class="btn primary s"><i data-lucide="check"></i>Պահել <span class="kbd">↵</span></button></div></div>` : ''}
+        </div>`
+    }
+  }
+  icons()
+  document.documentElement.dataset.mapReady = 'none'
+</script>
+</body>
+</html>

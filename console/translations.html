@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Translations</title>
+<link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="corporate.css">
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../kit.js"></script>
+<script src="console.js"></script>
+<script src="console-audit.js"></script>
+<style>
+  /* App translations (docs/superpowers/specs/2026-10-30-app-texts-design.md). The second tab of «Տեքստեր և կապ»: every
+     word of the rider and driver apps, per fleet, in three languages. The app's own wording is the source and the
+     fallback — the console edits overrides only. Left: the keys (search, the app, the screen, what needs a look). Right:
+     the chosen key — the built-in text beside each language, the override, its fill-ins checked as you type. Changes
+     wait in a draft; «Հրապարակել» sends them to phones (they fetch within minutes, no app update), with what changes said
+     first. History keeps every published set, and any one can be put back. A translator role edits; publishing is
+     `texts.publish`. */
+  .content { grid-template-columns: minmax(0, 1fr) 520px; }
+  .tabs2 { display: flex; gap: 12px; align-self: stretch; margin-left: 8px; }
+  .tabs2 a { display: flex; align-items: center; font: var(--c-strong); color: var(--ink-muted); text-decoration: none; box-shadow: none; }
+  .tabs2 a.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+  .tl td { height: 52px; line-height: 1.25; cursor: pointer; }
+  .tl td .k { font: 500 12px/16px var(--mono); color: var(--ink-faint); display: block; overflow: hidden; text-overflow: ellipsis; }
+  .tl td .v { font: var(--c-row); color: var(--ink); display: block; overflow: hidden; text-overflow: ellipsis; }
+  .tl td .v.ovr { color: var(--brand-text); }
+  .tl td.st { text-align: right; }
+  .marks { display: inline-flex; gap: 4px; justify-content: flex-end; }
+  .ed { display: flex; flex-direction: column; min-height: 0; }
+  .lang { padding: 12px var(--inset); border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px; }
+  .lang h3 { font: var(--c-strong); display: flex; align-items: center; gap: 8px; }
+  .lang h3 .sp { flex: 1; }
+  .orig { font: var(--c-body); color: var(--ink-muted); padding: 6px 10px; background: var(--surface-alt); border-radius: var(--r-ctl); }
+  .orig b { font: var(--c-label); color: var(--ink-faint); display: block; margin-bottom: 2px; font-weight: 500; }
+  .orig .was { text-decoration: line-through; color: var(--ink-faint); }
+  .input.area { height: auto; min-height: 56px; align-items: flex-start; padding-top: 8px; padding-bottom: 8px; white-space: normal; }
+  .input.area .val { white-space: normal; }
+  .tok { font: 500 12px/18px var(--mono); padding: 0 4px; border-radius: 4px; background: var(--surface-alt); color: var(--ink); }
+  .tok.bad { background: var(--danger-soft); color: var(--danger-c); }
+  .hint2 { font: var(--c-small); color: var(--ink-muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .hint2.err { color: var(--danger-c); }
+  .ft { display: flex; align-items: center; gap: 8px; padding: 10px var(--inset); border-top: 1px solid var(--line-soft); flex: none; }
+  .ft .notice { flex: 1; min-width: 0; }
+  .ft .grow { flex: 1; }
+  .ver { padding: 10px var(--inset); border-bottom: 1px solid var(--line-soft); display: flex; align-items: flex-start; gap: 12px; }
+  .ver .who { flex: 1; min-width: 0; }
+  .ver .who b { font: var(--c-row); font-weight: 500; display: block; }
+  .ver .who span { font: var(--c-small); color: var(--ink-faint); }
+  .ver.cur { background: var(--surface-alt); }
+  .os { padding: 12px var(--inset); }
+  .ahead { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-tag); background: var(--info-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--info); font: 500 12px/16px var(--font); }
+  @media (max-width: 1400px) { .content { grid-template-columns: minmax(0, 1fr) 460px; } }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="main">
+    <header class="bar">
+      <span class="crumb">Ուղևորի հավելված <i data-lucide="chevron-right"></i></span><h1>Տեքստեր և կապ</h1>
+      <nav class="tabs2" aria-label="Տեքստեր"><a href="apptexts.html">Տեքստեր և կապ</a><a class="on" href="#">Թարգմանություններ</a></nav>
+      <div class="live"></div>
+    </header>
+    <div class="content">
+      <section class="card" aria-label="Բառերը" id="list"></section>
+      <section class="card ed" aria-labelledby="k-key" id="editor"></section>
+    </div>
+  </div>
+</div>
+<script>
+  /* ?state= (none) «track.approaching» chosen, its Russian changed in the draft · invalid (a fill-in missing: the field
+     says which, Save to draft refuses) · check (the app's own wording changed since the override was written) · orphan (an
+     override for a key the app no longer has) · publish (what changes, before it goes) · history (every published set,
+     put one back) · translator (edits, cannot publish: the button is not drawn, the reason is) · os (texts the phone's
+     system owns: read-only, why) ; ?app=driver the driver app's keys */
+  const q = new URLSearchParams(location.search)
+  const st = q.get('state') || '', app = q.get('app') === 'driver' ? 'driver' : 'rider'
+  shell('apptexts')
+
+  const RIDER = [
+    ['home.where', 'Ո՞ւր եք գնում', 'Куда едем?', 'Where to?', {}],
+    ['track.approaching', 'Մեքենան ճանապարհին է', 'Машина в пути', 'Your car is on the way', { draft: { ru: 'Машина уже едет к вам' } }],
+    ['login.title', 'Մուտք', 'Вход', 'Sign in', {}],
+    ['login.send', 'Ուղարկել կոդը', 'Отправить код', 'Send code', { pub: { hy: 'Ստանալ կոդը' } }],
+    ['login.attemptsLeft', 'մնաց {n} փորձ', 'осталось попыток: {n}', '{n} attempts left', {}],
+    ['login.lockedWait', 'Նոր կոդ՝ {time} հետո', 'Новый код через {time}', 'New code in {time}', {}],
+    ['offline.maintenanceUntil', 'Հավելվածը կաշխատի ժամը {time}-ից', 'Приложение заработает в {time}', 'The app is back at {time}', { pub: { en: 'We are back at {time}' }, check: true }],
+    ['pay.company', 'Ընկերություն · {name}', 'Компания · {name}', 'Company · {name}', {}],
+    ['app.offline', 'Կապ չկա։ Ստուգեք ինտերնետը', 'Нет связи. Проверьте интернет', 'No connection. Check your internet', { missing: 'ru' }],
+    ['receipt.billedTo', 'Վճարում է՝ {company}', 'Оплачивает: {company}', 'Billed to {company}', {}],
+    ['home.order', 'Պատվիրել', 'Заказать', 'Order', {}],
+    ['promo.applied', 'Պրոմոկոդը կիրառված է', 'Промокод применён', 'Promo code applied', {}],
+    ['book.later', 'Ավելի ուշ', 'Позже', 'Later', {}],
+    ['done.thanks', 'Շնորհակալություն ուղևորության համար', 'Спасибо за поездку', 'Thanks for riding', {}],
+  ]
+  const DRIVER = [
+    ['offer.accept', 'Ընդունել', 'Принять', 'Accept', {}],
+    ['push.assigned', 'Ձեզ նշանակվել է պատվեր', 'Вам назначен заказ', 'You have been assigned a ride', { pub: { hy: 'Նոր պատվեր՝ ձեզ' } }],
+    ['ride.arrived', 'Տեղում եմ', 'На месте', 'Arrived', {}],
+    ['shift.end', 'Ավարտել հերթափոխը', 'Завершить смену', 'End shift', {}],
+    ['wallet.balance', 'Հաշվեկշիռ', 'Баланс', 'Balance', {}],
+  ]
+  const ROWS = (app === 'driver' ? DRIVER : RIDER).slice()
+  if (st === 'orphan') ROWS.unshift(['home.promoBanner', null, null, null, { pub: { hy: 'Այսօր՝ −20%' }, orphan: true }])
+  const pickKey = st === 'check' || st === 'invalid' ? 'offline.maintenanceUntil' : st === 'orphan' ? 'home.promoBanner' : app === 'driver' ? 'push.assigned' : 'track.approaching'
+  const L = { hy: 'Հայերեն', ru: 'Русский', en: 'English' }
+  const row = ([key, hy, ru, en, f]) => {
+    const ovr = f.draft || f.pub
+    const shown = (ovr && ovr.hy) || hy
+    const marks = [
+      f.draft ? '<span class="pill info">Սևագիր</span>' : '',
+      f.pub && !f.draft ? '<span class="pill brand">Փոխված</span>' : '',
+      f.missing ? `<span class="pill warn"><i data-lucide="triangle-alert"></i>${f.missing.toUpperCase()} չկա</span>` : '',
+      f.check ? '<span class="pill warn">Ստուգել</span>' : '',
+      f.orphan ? '<span class="pill bad">Հավելվածում չկա</span>' : '',
+    ].join('')
+    return `<tr class="${key === pickKey ? 'on' : ''}"><td><span class="k">${key}</span><span class="v${ovr && ovr.hy ? ' ovr' : ''}">${shown ?? '—'}</span></td><td class="st" style="width:200px"><span class="marks">${marks}</span></td></tr>`
+  }
+  const draftCount = st === 'publish' ? 3 : 1
+  document.getElementById('list').innerHTML = `
+    <div class="toolrow" style="flex-wrap:nowrap">
+      <nav class="seg" aria-label="Հավելված" style="flex:none"><button class="${app === 'rider' ? 'on' : ''}">Ուղևոր <span class="c num">429</span></button><button class="${app === 'driver' ? 'on' : ''}">Վարորդ <span class="c num">812</span></button></nav>
+      <div class="input" style="flex:1 1 200px;min-width:0"><i data-lucide="search"></i><span class="val ph">Բառ կամ բանալի</span><span class="kbd">/</span></div>
+      <div class="input" style="width:180px;flex:none" role="combobox" aria-label="Էկրան"><span class="val">Բոլոր էկրանները</span><i data-lucide="chevrons-up-down"></i></div>
+    </div>
+    <div class="filters"><span class="chip on" role="button" aria-pressed="true">Բոլորը <span class="c num">${app === 'rider' ? 429 : 812}</span></span>
+      <span class="chip" role="button" aria-pressed="false">Փոխված <span class="c num">3</span></span>
+      <span class="chip" role="button" aria-pressed="false">Թարգմանություն չկա <span class="c num">1</span></span>
+      <span class="chip" role="button" aria-pressed="false">Ստուգել <span class="c num">1</span></span>
+      ${st === 'orphan' ? '<span class="chip" role="button" aria-pressed="false">Հավելվածում չկա <span class="c num">1</span></span>' : ''}
+      <span class="chip" role="button" aria-pressed="false"><i data-lucide="smartphone"></i>Համակարգի տեքստեր</span></div>
+    <div class="scroll-y grow"><table class="tbl tl" aria-label="Բառերը"><tbody>${ROWS.map(row).join('')}</tbody></table></div>
+    <div class="ft">
+      ${st === 'translator'
+        ? '<div class="notice neutral"><i data-lucide="pencil-line"></i><span>Սևագրում՝ <b class="num">1</b> փոփոխություն · հրապարակում է «Տեքստերի հրապարակում» ունեցողը</span></div>'
+        : `<span class="grow" style="font:var(--c-body);color:var(--ink-muted)">Սևագրում՝ <b class="num" style="color:var(--ink)">${draftCount}</b> փոփոխություն · հրապարակված՝ <span class="num">v12</span>, 31.10 18:20</span>
+           <button class="btn ghost s" aria-pressed="${st === 'history'}"><i data-lucide="history"></i>Պատմություն</button>
+           <button class="btn primary s"><i data-lucide="send"></i>Հրապարակել</button>`}
+    </div>`
+
+  const ed = document.getElementById('editor')
+  const k = ROWS.find((r) => r[0] === pickKey)
+  if (st === 'history') {
+    const V = [['v12', '31.10 18:20 · Գոհար Մ.', 'login.send (hy), offline.maintenanceUntil (en)', true], ['v11', '29.10 11:05 · Գոհար Մ.', '12 բառ · ռուսերենի ուղղումներ', false], ['v10', '24.10 16:40 · Անի Դ.', 'push.assigned (hy)', false], ['v9', '20.10 09:12 · Գոհար Մ.', 'Առաջին հրապարակում · 4 բառ', false]]
+    ed.innerHTML = `<div class="card-h"><h2 id="k-key">Պատմություն</h2><span class="sub">Ուղևոր</span></div>
+      <div class="scroll-y grow">${V.map(([v, when, what, cur]) => `<div class="ver${cur ? ' cur' : ''}"><span class="num" style="font-weight:600;width:36px">${v}</span>
+        <span class="who"><b>${what}</b><span>${when}</span></span>${cur ? '<span class="pill ok"><i data-lucide="smartphone"></i>Հեռախոսներում</span>' : '<button class="btn secondary s"><i data-lucide="undo-2"></i>Վերադարձնել</button>'}</div>`).join('')}</div>
+      <div class="ft"><div class="notice neutral"><i data-lucide="info"></i><span>Վերադարձնելը նոր տարբերակ է հրապարակում հինի բառերով · հեռախոսները կվերցնեն մի քանի րոպեում</span></div></div>`
+  } else if (st === 'os') {
+    ed.innerHTML = `<div class="card-h"><h2 id="k-key">Համակարգի տեքստեր</h2><span class="sub">միայն կարդալու</span></div>
+      <div class="os"><div class="notice neutral"><i data-lucide="lock"></i><span>Այս տեքստերը ցույց է տալիս հեռախոսի համակարգը (թույլտվության հարցումներ, ծանուցումների ալիքներ)։ Դրանք փոխվում են միայն խանութի նոր տարբերակով</span></div></div>
+      <div class="scroll-y grow">${[['ios.location', 'Ձեր տեղը՝ մոտակա մեքենան գտնելու համար'], ['ios.camera', 'Լուսանկարել փաստաթղթերը'], ['android.channel.rides', 'Պատվերներ']].map(([key, v]) => `<div class="ver"><span class="who"><b>${v}</b><span class="mono">${key}</span></span><span class="pill"><i data-lucide="lock"></i>Համակարգ</span></div>`).join('')}</div>`
+  } else {
+    const [key, hy, ru, en, f] = k
+    const BUILT = { hy, ru, en }
+    const ovr = { ...(f.pub || {}), ...(f.draft || {}) }
+    const bad = st === 'invalid'
+    if (bad) ovr.en = 'The app is back soon'
+    const lang = (l) => {
+      const has = ovr[l] !== undefined
+      const tokens = (BUILT[l] || '').match(/\{\w+\}/g) || []
+      const val = has ? ovr[l] : ''
+      const missingTok = bad && l === 'en' ? tokens.filter((tk) => !val.includes(tk)) : []
+      const drafted = f.draft && f.draft[l] !== undefined
+      const checkThis = f.check && l === 'en'
+      return `<div class="lang"><h3>${L[l]}${drafted ? ' <span class="pill info">Սևագիր</span>' : has ? ' <span class="pill brand">Փոխված</span>' : ''}${f.missing === l ? ' <span class="pill warn"><i data-lucide="triangle-alert"></i>Թարգմանություն չկա</span>' : ''}<span class="sp"></span>${has ? '<button class="btn ghost s"><i data-lucide="undo-2"></i>Հավելվածի տարբերակը</button>' : ''}</h3>
+        ${BUILT[l] === null ? '' : `<div class="orig"><b>Հավելվածում${checkThis ? ' · փոխվել է' : ''}</b>${checkThis ? '<span class="was">The app works again at {time}</span><br>' : ''}${f.missing === l ? '<span style="color:var(--warning)">— (կցուցադրվի անգլերենը)</span>' : BUILT[l].replace(/\{\w+\}/g, (m) => `<span class="tok">${m}</span>`)}</div>`}
+        <div class="input area${(st === '' && l === 'ru') || (bad && l === 'en') ? ' focus' : ''}${bad && l === 'en' ? ' err' : ''}" role="textbox" aria-label="${L[l]}"><span class="val${has ? '' : ' ph'}">${has ? val.replace(/\{\w+\}/g, (m) => `<span class="tok">${m}</span>`) : 'Թողնել հավելվածի տարբերակը'}</span></div>
+        ${tokens.length ? `<p class="hint2${missingTok.length ? ' err' : ''}">${missingTok.length ? `<i data-lucide="triangle-alert"></i>Պակասում է ${missingTok.map((tk) => `<span class="tok bad">${tk}</span>`).join(' ')} · առանց դրա հեռախոսը ցույց կտա հավելվածի տարբերակը` : `Փոփոխականներ՝ ${tokens.map((tk) => `<span class="tok">${tk}</span>`).join(' ')} · պետք է մնան`}</p>` : ''}
+        ${checkThis ? '<div class="notice amber"><i data-lucide="triangle-alert"></i><span>Հավելվածի բառերը փոխվել են ձեր փոփոխությունից հետո · ստուգեք՝ արդյոք ձերը դեռ ճիշտ է</span><button class="btn secondary s" style="margin-left:auto">Ճիշտ է</button></div>' : ''}
+      </div>`
+    }
+    const notes = []
+    if (f.orphan) notes.push('<div class="notice red"><i data-lucide="triangle-alert"></i><span>Այս բանալին հավելվածի նոր տարբերակներում չկա · հեռախոսները այն չեն ցույց տալիս · կարելի է ջնջել</span><button class="btn danger s" style="margin-left:auto"><i data-lucide="trash-2"></i>Ջնջել</button></div>')
+    if (st === 'publish') notes.push(`<div class="notice neutral" role="status"><i data-lucide="list-checks"></i><span>Կհրապարակվի՝ <b>track.approaching</b> (ru), <b>login.title</b> (en), <b>done.thanks</b> (hy, ru) · հեռախոսները կվերցնեն մի քանի րոպեում, առանց թարմացման</span></div>`)
+    ed.innerHTML = `<div class="card-h"><h2 id="k-key" class="mono" style="font-size:14px">${key}</h2><span class="sub">${key.split('.')[0]} էկրան</span></div>
+      ${notes.length ? `<div style="padding:10px var(--inset) 0;display:flex;flex-direction:column;gap:6px">${notes.join('')}</div>` : ''}
+      <div class="scroll-y grow">${f.orphan ? lang('hy') : ['hy', 'ru', 'en'].map(lang).join('')}</div>
+      <div class="ft">${st === 'publish'
+        ? '<span class="grow"></span><button class="btn ghost">Չեղարկել</button><button class="btn primary"><i data-lucide="send"></i>Հրապարակել 3 փոփոխություն</button>'
+        : `<span class="grow" style="font:var(--c-small);color:var(--ink-faint)">${bad ? '' : 'Պահվում է սևագրում · հեռախոսներին չի գնում մինչև հրապարակումը'}</span><button class="btn primary s"${bad ? ' disabled style="opacity:.5"' : ''}><i data-lucide="check"></i>Պահել սևագրում <span class="kbd">⌘↵</span></button>`}</div>`
+  }
+  const me = document.querySelector('.nav .me .who')
+  if (me) me.innerHTML = st === 'translator' ? '<b>Նարե Պետրոսյան</b><span>Թարգմանիչ</span>' : '<b>Գոհար Մինասյան</b><span>Ադմին</span>'
+  icons(); document.documentElement.dataset.mapReady = 'none'
+</script>
+</body>
+</html>

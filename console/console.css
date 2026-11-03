@@ -299,3 +299,12 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.75; }
 
 /* Mock-only theme switcher (not part of the product) */
 /* Review chrome: the only mock link is «Ինդեքս» docked in the top bar (.live), never a floating switcher over content (C1). */
+/* Mock states disclosure (console.js mockStates): docked beside «Ինդեքս», closed by default. */
+.mockst { position: relative; }
+.mockst summary { list-style: none; } .mockst summary::-webkit-details-marker { display: none; }
+.mockst summary svg { width: 14px; height: 14px; }
+.mockst:not([open]) .menu { display: none; }
+.mockst .menu { position: absolute; z-index: 50; top: 32px; right: 0; min-width: 196px; padding: 4px; border-radius: var(--r-ctl); background: var(--surface); box-shadow: var(--e2), 0 0 0 1px var(--line-soft); display: flex; flex-direction: column; }
+.mockst .menu a { height: 30px; display: flex; align-items: center; padding: 0 10px; border-radius: 6px; font: var(--c-body); color: var(--ink); text-decoration: none; white-space: nowrap; }
+.mockst .menu a:hover { background: var(--surface-alt); }
+.mockst .menu a.on { font-weight: 600; box-shadow: inset 2px 0 0 var(--brand-vivid); }

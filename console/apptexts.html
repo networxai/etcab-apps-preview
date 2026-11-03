@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App texts</title>
+<link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="corporate.css">
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="../kit.js"></script>
+<script src="console.js"></script>
+<script src="console-audit.js"></script>
+<style>
+  /* «Տեքստեր և կապ» (Ուղևորի հավելված) — DRAWN AHEAD except the OTP SMS (tenant.otpMessageTemplate, one per tenant today,
+     refused without {code}: InvalidOtpTemplateError). What the fleet writes into the rider app: how to reach the office,
+     the about text, the legal links, the FAQ, the one SMS (sign-in code — riders get nothing else by SMS, RIDER-NOTES) and
+     the push texts (§10.12's ride_assigned · driver_arrived · ride_completed · billing_personal, plus the pre-order reminder
+     and activation drawn in rider-preorders). The app's own labels («Զանգել գրասենյակ»…) are not editable here.
+     Three columns, never a modal: sections with per-language completeness · the editor with ՀՅ / RU / EN tabs · the rider's
+     screen in the chosen language. A missing translation falls back to Armenian, and the preview says so (decision here:
+     English is the dev fallback, not the rider's; the owner may prefer Russian for an English phone).
+     ?sec= contact · about · legal · faq · sms · push   ?tl= hy · ru · en (not ?lang=, which switches the whole mock's UI language)   ?state= (none) · edit · invalid · empty · load · err */
+  .content { grid-template-columns: 252px minmax(0, 1fr) 312px; grid-template-rows: minmax(0, 1fr); }
+  @media (max-width: 1400px) { .content { grid-template-columns: 228px minmax(0, 1fr) 296px; } .hide-s { display: none; } }
+  .secs { padding: 6px 0; }
+  .sec-r { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 10px; padding: 8px var(--inset); text-decoration: none; color: var(--ink); border-bottom: 1px solid var(--line-soft); }
+  .sec-r:hover { background: var(--surface-alt); }
+  .sec-r.on { background: var(--surface-alt); box-shadow: inset 3px 0 0 var(--brand-vivid); }
+  .sec-r > svg { color: var(--ink-muted); margin-top: 2px; }
+  .sec-r b { font: var(--c-strong); }
+  .sec-r b small { font: var(--c-small); color: var(--ink-faint); margin-left: 4px; }
+  .lcs { grid-column: 2; display: flex; gap: 4px; flex-wrap: wrap; }
+  .lc { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: var(--r-tag); font: 500 12px/16px var(--font); color: var(--ink-muted); background: var(--surface-alt); white-space: nowrap; }
+  .sec-r.on .lc { background: var(--surface); }
+  .lc svg { width: 12px; height: 12px; }
+  .lc.miss { background: var(--warning-surface); color: var(--warning); }
+  .lc.ok svg { color: var(--ok-text); }
+  .edt .tabsl { margin-top: 0; }
+  .ed { padding: 12px var(--inset) var(--inset); display: flex; flex-direction: column; gap: 12px; }
+  .grp { border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-soft); }
+  .grp > h3 { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; font: var(--c-head); border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+  .grp > h3 .sub { font: var(--c-small); color: var(--ink-faint); font-weight: 400; }
+  .grp > h3 .end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .grp .pad { padding: 12px; }
+  .ch { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--line-soft); }
+  .ch:last-child { border-bottom: 0; }
+  .ch .l { display: flex; align-items: center; gap: 8px; font: var(--c-strong); white-space: nowrap; }
+  .ch .l svg { color: var(--ink-muted); }
+  .ta { min-height: 88px; height: auto; align-items: flex-start; padding: 8px 10px; }
+  .ta .val { white-space: normal; line-height: 18px; }
+  .cnt { font: 400 12px/16px var(--mono); color: var(--ink-faint); white-space: nowrap; }
+  .vars { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; align-items: center; font: var(--c-small); color: var(--ink-faint); }
+  .vars .tag { height: 20px; cursor: pointer; }
+  .tok { font-family: var(--mono); color: var(--brand-text); }
+  .faq { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); align-items: start; }
+  .faq:last-child { border-bottom: 0; }
+  .faq > svg { color: var(--ink-faint); margin-top: 2px; cursor: grab; }
+  .faq b { font: var(--c-strong); } .faq p { grid-column: 2; font: var(--c-small); color: var(--ink-muted); }
+  .faq.miss b { color: var(--warning); font-weight: 500; }
+  .faq.open { background: var(--surface-alt); }
+  .tpl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--line-soft); }
+  .tpl:last-child { border-bottom: 0; }
+  .tpl .k { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font: var(--c-label); color: var(--ink-muted); white-space: nowrap; }
+  .tpl .k .tag { height: 20px; font-size: 12px; }
+  .hint.err { color: var(--danger-c); }
+  .wrapchk .check { white-space: normal; align-items: flex-start; }
+  .foot3 { display: flex; align-items: center; gap: 6px; padding: 10px var(--inset); border-top: 1px solid var(--line-soft); flex: none; }
+  .foot3 .st { margin-right: auto; font: var(--c-small); color: var(--ink-muted); display: flex; align-items: center; gap: 6px; }
+  .foot3 .st svg { width: 14px; height: 14px; }
+  .caret { border-left: 1.5px solid var(--ink); margin-left: 1px; }
+  /* Preview: the rider app at 0.718 (390 → 280), its own sizes (rider-account.html «Օգնություն»). */
+  .pv { padding: 12px var(--inset); display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .pv .cap { font: var(--c-small); color: var(--ink-muted); align-self: stretch; display: flex; gap: 6px; align-items: center; }
+  .phone { width: 280px; height: 452px; border-radius: 28px; overflow: hidden; background: var(--ground); box-shadow: inset 0 0 0 1px var(--line-soft), var(--e2); position: relative; flex: none; }
+  .phone .in { width: 390px; transform: scale(.718); transform-origin: 0 0; padding: 20px 16px; }
+  .r-h { font: 600 28px/34px var(--font); color: var(--ink); margin: 8px 0 16px; display: flex; align-items: center; gap: 10px; }
+  .r-sect { font: 500 15px/20px var(--font); color: var(--ink-muted); margin: 18px 4px 8px; }
+  .r-grp { border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .r-row { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 16px; border-bottom: 1px solid var(--hairline); font: 400 17px/22px var(--font); color: var(--ink); }
+  .r-row:last-child { border-bottom: 0; }
+  .r-row svg { width: 22px; height: 22px; color: var(--ink-muted); }
+  .r-row .v { margin-left: auto; color: var(--ink-muted); font: 400 16px/20px var(--font); white-space: nowrap; }
+  .r-p { font: 400 17px/25px var(--font); color: var(--ink); background: var(--surface); border-radius: 14px; padding: 14px 16px; }
+  .fb { font: 500 15px/20px var(--font); color: var(--warning); display: flex; gap: 6px; align-items: center; margin: 0 4px 8px; }
+  .fb svg { width: 18px; height: 18px; }
+  .lock { background: linear-gradient(160deg, #3b4a3a, #1d2620); }
+  .lock .in { padding-top: 64px; }
+  .lock .clk { font: 300 72px/96px var(--font); color: #fff; text-align: center; }
+  .lock .dt { font: 500 18px/24px var(--font); color: rgb(255 255 255 / .9); text-align: center; margin-bottom: 28px; }
+  .nt { background: rgb(255 255 255 / .9); border-radius: 22px; padding: 12px 14px; margin-bottom: 10px; color: #111; display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 2px 10px; }
+  .nt .ap { grid-row: 1 / span 2; width: 38px; height: 38px; border-radius: 9px; background: #276608; display: grid; place-items: center; color: #fff; }
+  .nt .ap svg { width: 22px; height: 22px; }
+  .nt b { font: 600 16px/21px var(--font); } .nt time { font: 400 14px/20px var(--font); color: #555; }
+  .nt .tx { grid-column: 2 / 4; font: 400 16px/21px var(--font); }
+  .nt b { min-width: 0; } .nt time { white-space: nowrap; }
+  .sms .bub { background: var(--surface-3); color: var(--ink); border-radius: 20px 20px 20px 6px; padding: 12px 16px; font: 400 17px/23px var(--font); max-width: 300px; }
+  .sms .who { text-align: center; font: 500 15px/20px var(--font); color: var(--ink-muted); margin: 8px 0 18px; }
+  .sk { display: block; height: 12px; border-radius: 4px; background: var(--surface-3); animation: skp 1.4s ease-in-out infinite; }
+  @keyframes skp { 50% { opacity: .5; } } @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="main">
+    <header class="bar">
+      <span class="crumb">Ուղևորի հավելված <i data-lucide="chevron-right"></i></span><h1>Տեքստեր և կապ</h1><nav class="tabs2" aria-label="Տեքստեր" style="display:flex;gap:12px;align-self:stretch;margin-left:8px"><a href="#" style="display:flex;align-items:center;font:var(--c-strong);color:var(--ink);text-decoration:none;box-shadow:inset 0 -2px 0 var(--ink)">Տեքստեր և կապ</a><a href="translations.html" style="display:flex;align-items:center;font:var(--c-strong);color:var(--ink-muted);text-decoration:none">Թարգմանություններ</a></nav><span class="crumb hide-s" id="crumb"></span>
+      <div class="live"></div>
+    </header>
+    <div class="content">
+      <nav class="card" aria-labelledby="ts"><div class="card-h"><h2 id="ts">Բաժիններ</h2></div><div class="scroll-y grow secs" id="secs"></div></nav>
+      <section class="card edt" aria-labelledby="te" id="ed"></section>
+      <aside class="card" aria-labelledby="tp"><div class="card-h"><h2 id="tp">Ինչպես է տեսնում ուղևորը</h2></div><div class="scroll-y grow pv" id="pv"></div></aside>
+    </div>
+  </div>
+</div>
+<script>
+  shell('apptexts')
+  const ST = mockStates([['', 'Լրիվ'], ['edit', 'Խմբագրում'], ['invalid', 'Մերժված դաշտ'], ['empty', 'Դատարկ'], ['load', 'Բեռնվում է'], ['err', 'Սխալ']])
+  const q = new URLSearchParams(location.search)
+  const SEC = ST === 'invalid' ? 'sms' : q.get('sec') || 'contact', LANG = q.get('tl') || 'hy'
+  const EMPTY = ST === 'empty', LOAD = ST === 'load', ERR = ST === 'err'
+  const L3 = ['hy', 'ru', 'en'], LN = { hy: ['ՀՅ', 'Հայերեն'], ru: ['RU', 'Русский'], en: ['EN', 'English'] }
+  const D = ECO.DISPATCH, R = ECO.RIDE
+  /* Fleet-written content. null = not written in that language (falls back to Armenian in the app). */
+  const T = {
+    hours: { hy: 'Շուրջօրյա', ru: 'Круглосуточно', en: '24/7' },
+    about: { hy: 'Eco Taxi-ն Երևանի տաքսի ծառայություն է՝ էլեկտրական և հիբրիդային մեքենաներով։ Գինը հայտնի է պատվերից առաջ, և այն չի փոխվում ճանապարհին։ Վարորդներն անցնում են ուսուցում, իսկ գրասենյակը պատասխանում է շուրջօրյա։',
+      ru: 'Eco Taxi — служба такси в Ереване на электрических и гибридных машинах. Цена известна до заказа и не меняется в пути. Водители проходят обучение, а офис отвечает круглосуточно.', en: null },
+    terms: { hy: 'https://ecotaxi.am/hy/terms', ru: 'https://ecotaxi.am/ru/terms', en: 'https://ecotaxi.am/en/terms' },
+    privacy: { hy: 'https://ecotaxi.am/hy/privacy', ru: 'https://ecotaxi.am/ru/privacy', en: 'https://ecotaxi.am/en/privacy' },
+    faq: [
+      [{ hy: 'Ինչպե՞ս չեղարկել պատվերը', ru: 'Как отменить заказ?', en: 'How do I cancel a ride?' }, { hy: 'Ուղևորության էկրանին սեղմեք «Չեղարկել»։ Եթե վարորդն արդեն տեղում է, կարող է գանձվել չեղարկման վճար։', ru: 'На экране поездки нажмите «Отменить». Если водитель уже на месте, может взиматься плата за отмену.', en: 'Tap «Cancel» on the ride screen. If the driver has already arrived, a cancellation fee may apply.' }],
+      [{ hy: 'Ինչպե՞ս վճարել քարտով', ru: 'Как оплатить картой?', en: 'How do I pay by card?' }, {}],
+      [{ hy: 'Որտե՞ղ է իմ կտրոնը', ru: 'Где мой чек?', en: 'Where is my receipt?' }, {}],
+      [{ hy: 'Կարո՞ղ եմ պատվիրել նախապես', ru: 'Можно заказать заранее?', en: 'Can I book in advance?' }, {}],
+      [{ hy: 'Իրս մոռացել եմ մեքենայում', ru: 'Забыл вещь в машине', en: 'I left something in the car' }, {}],
+      [{ hy: 'Ինչո՞ւ է գինը տարբերվում', ru: 'Почему цена отличается?', en: null }, {}],
+      [{ hy: 'Ինչպե՞ս ջնջել հաշիվը', ru: 'Как удалить аккаунт?', en: null }, {}],
+      [{ hy: 'Կա՞ մանկական նստոց', ru: 'Есть ли детское кресло?', en: null }, {}],
+    ],
+    sms: { hy: '{code} — Ձեր մուտքի կոդը։ Մի՛ փոխանցեք այն ոչ մեկին։', ru: '{code} — ваш код для входа. Никому его не сообщайте.', en: '{code} is your sign-in code. Do not share it with anyone.' },
+    push: [
+      ['ride_assigned', 'Վարորդը նշանակված է', { hy: ['Վարորդը նշանակված է', '{driver} · {car} · {plate} · {eta} րոպեից'], ru: ['Водитель назначен', '{driver} · {car} · {plate} · через {eta} мин'], en: ['Your driver is on the way', '{driver} · {car} · {plate} · in {eta} min'] }],
+      ['driver_arrived', 'Վարորդը տեղում է', { hy: ['Վարորդը տեղում է', '{car} · {plate} · սպասում է ձեզ'], ru: ['Водитель на месте', '{car} · {plate} · ждёт вас'], en: ['Your driver has arrived', '{car} · {plate} is waiting for you'] }],
+      ['ride_completed', 'Ավարտվեց', { hy: ['Ուղևորությունն ավարտվեց', '{amount} · Գնահատեք վարորդին'], ru: ['Поездка завершена', '{amount} · Оцените водителя'], en: ['Trip completed', '{amount} · Rate your driver'] }],
+      ['billing_personal', 'Անձնական', { hy: ['Ուղևորությունը՝ ձեր հաշվին', 'Ընկերության սահմանաչափից դուրս է'], ru: ['Поездка за ваш счёт', 'Вне лимита компании'], en: null }],
+      ['preorder_reminder', 'Հիշեցում', { hy: ['Մեքենան կգա {time}-ին', '{pickup} · {lead} րոպեից'], ru: ['Машина приедет в {time}', '{pickup} · через {lead} мин'], en: ['Your car arrives at {time}', '{pickup} · in {lead} min'] }],
+      ['preorder_activated', 'Նախնականը սկսվեց', { hy: ['Վարորդը նշանակված է · {time}-ին', '{driver} · {car} · {plate}'], ru: ['Водитель назначен · в {time}', '{driver} · {car} · {plate}'], en: null }],
+    ],
+  }
+  const VARS = { code: '4821', driver: R.driver.first, car: R.driver.car, plate: R.driver.plate, eta: R.approachMin, amount: ECO.amd(R.fare), time: '08:30', pickup: ECO.BOOKINGS ? R.pickup : R.pickup, lead: D.reminderMin }
+  const fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => VARS[k] ?? `{${k}}`)
+  const toks = (s) => s.replace(/\{(\w+)\}/g, '<span class="tok">{$1}</span>')
+  /* Missing per section × language. */
+  const miss = (sec, l) => EMPTY ? 1 : {
+    contact: 0, about: T.about[l] ? 0 : 1, legal: 0, faq: T.faq.filter(([qq]) => !qq[l]).length, sms: 0, push: T.push.filter(([, , t]) => !t[l]).length }[sec]
+  const SECS = [['contact', 'phone', 'Կապ', 'հեռախոս, WhatsApp, Telegram, էլ. հասցե'], ['about', 'info', 'Մեր մասին', ''], ['legal', 'scale', 'Պայմաններ և գաղտնիություն', ''],
+    ['faq', 'circle-help', 'Հաճախ տրվող հարցեր', T.faq.length], ['sms', 'message-square-text', 'SMS', 1], ['push', 'bell-ring', 'Ծանուցումներ', T.push.length]]
+  const href = (sec, lang) => `?theme=${THEME}&sec=${sec}&tl=${lang}${ST ? '&state=' + ST : ''}`
+  const lc = (l, n) => n ? `<span class="lc miss" title="${LN[l][1]}՝ ${n} չկա"><i data-lucide="triangle-alert"></i>${LN[l][0]} · ${n}</span>` : `<span class="lc ok" title="${LN[l][1]}՝ ամբողջական"><i data-lucide="check"></i>${LN[l][0]}</span>`
+  const totalMiss = (l) => SECS.reduce((a, [s]) => a + miss(s, l), 0)
+  document.getElementById('crumb').innerHTML = LOAD || ERR ? '' : L3.map((l) => lc(l, totalMiss(l))).join(' ')
+  document.getElementById('secs').innerHTML = LOAD ? [0, 1, 2, 3, 4, 5].map(() => '<div class="sec-r"><span></span><i class="sk" style="width:140px"></i><span></span><i class="sk" style="width:90px;margin-top:4px"></i></div>').join('')
+    : SECS.map(([k, ic, t, n]) => `<a class="sec-r${k === SEC ? ' on' : ''}" href="${href(k, LANG)}"${k === SEC ? ' aria-current="page"' : ''}><i data-lucide="${ic}"></i><b>${t}${n !== '' && typeof n === 'number' ? `<small class="num">${n}</small>` : ''}</b><span class="lcs">${ERR ? '' : L3.map((l) => lc(l, miss(k, l))).join('')}</span></a>`).join('')
+
+  const ed = document.getElementById('ed'), pv = document.getElementById('pv')
+  const tabs = `<div class="card-h"><h2 id="te">${SECS.find(([k]) => k === SEC)[2]}</h2>${SEC === 'contact' ? '<span class="sub">Հաշիվ → Օգնություն</span>' : SEC === 'push' ? '<span class="sub">ուղևորության ընթացքում</span>' : ''}</div>
+    <nav class="tabsl" aria-label="Լեզու">${L3.map((l) => { const n = miss(SEC, l); return `<a href="${href(SEC, l)}" class="${l === LANG ? 'on' : ''}"${l === LANG ? ' aria-current="page"' : ''}>${LN[l][1]}${n ? ` <span class="lc miss"><i data-lucide="triangle-alert"></i>${n} չկա</span>` : ' <span class="lc ok"><i data-lucide="check"></i></span>'}</a>` }).join('')}</nav>`
+  const inp = (v, o = {}) => `<div class="input${o.ta ? ' ta' : ''}${o.focus ? ' focus' : ''}${o.err ? ' err' : ''}" role="textbox" aria-label="${o.label || ''}"${o.err ? ' aria-invalid="true" aria-describedby="er1"' : ''}${o.ta ? ' aria-multiline="true"' : ''}>${o.icon ? `<i data-lucide="${o.icon}"></i>` : ''}<span class="val${o.mono ? ' mono' : ''}${v ? '' : ' ph'}">${v ? (o.tok ? toks(v) : v) : (o.ph || '')}${o.focus ? '<span class="caret"></span>' : ''}</span>${o.end || ''}</div>`
+  const missNote = (what) => `<div class="notice amber"><i data-lucide="triangle-alert"></i><span>${what} ${LN[LANG][1]}ով չկա · ուղևորը կտեսնի հայերենը</span></div>`
+  const EDIT = ST === 'edit'
+  const foot = () => `<div class="foot3">${EDIT ? '<span class="st" role="status"><i data-lucide="circle-dot"></i>2 չպահված փոփոխություն</span><button class="btn ghost s">Չեղարկել</button><button class="btn primary s"><i data-lucide="check"></i>Պահել <span class="kbd">⌘↵</span></button>'
+    : ST === 'invalid' ? '<span class="st">Չի պահվել</span><button class="btn ghost s">Չեղարկել</button><button class="btn primary s" aria-disabled="true" style="opacity:.55"><i data-lucide="check"></i>Պահել</button>'
+    : `<span class="st"><i data-lucide="check"></i>${EMPTY ? 'Դեռ ոչինչ չի պահվել' : 'Պահված է 14:02 · Գոհար Մ.'}</span><button class="btn primary s" aria-disabled="true" style="opacity:.55"><i data-lucide="check"></i>Պահել</button>`}</div>`
+
+  /* ── Editor per section ── */
+  let body = ''
+  const v = (o, k) => (EMPTY ? '' : o[k])
+  if (SEC === 'contact') {
+    const chRow = (ic, l, val, o = {}) => `<div class="ch"><span class="l"><i data-lucide="${ic}"></i>${l}</span>${inp(val, { mono: o.mono, ph: o.ph, focus: o.focus, label: l })}<span class="switch${val ? ' on' : ''}" role="switch" aria-checked="${!!val}" aria-label="Ցույց տալ ուղևորին · ${l}"><i class="t"></i></span></div>`
+    body = `${EMPTY ? '<div class="notice amber"><i data-lucide="triangle-alert"></i><span>Ուղևորը չի կարող կապվել գրասենյակի հետ՝ լրացրեք գոնե հեռախոսը</span></div>' : ''}
+      <div class="grp"><h3>Կապի ուղիներ<span class="sub">բոլոր լեզուներով նույնն են</span><span class="end faint" style="font:var(--c-small)">ցույց տալ</span></h3>
+        ${chRow('phone', 'Գրասենյակ', EMPTY ? '' : D.phone, { mono: 1, ph: '0XX XX-XX-XX' })}
+        ${chRow('message-circle', 'WhatsApp', EMPTY ? '' : '+374 91 55-55-55', { mono: 1, ph: '+374 …', focus: EDIT })}
+        ${chRow('send', 'Telegram', EMPTY ? '' : '@ecotaxi_support', { mono: 1, ph: '@…' })}
+        ${chRow('mail', 'Էլ. հասցե', EMPTY ? '' : 'support@ecotaxi.am', { mono: 1, ph: 'support@…' })}</div>
+      <div class="grp"><h3>Աշխատանքային ժամեր<span class="sub">${LN[LANG][1]}</span></h3><div class="pad">${inp(v(T.hours, LANG), { ph: 'օր. Շուրջօրյա', label: 'Աշխատանքային ժամեր' })}<p class="hint">Գրված է հեռախոսի տակ</p></div></div>
+      <p class="hint" style="margin:0">Նույն հեռախոսն է վարորդի հավելվածում և ընկերության վահանակում։ Կարգավորումներ → Դիսպետչեր։</p>`
+  } else if (SEC === 'about') {
+    const t = v(T.about, LANG)
+    body = `${!t && !EMPTY ? missNote('«Մեր մասին»') : ''}<div class="grp"><h3>Տեքստ<span class="sub">${LN[LANG][1]}</span><span class="end cnt">${t ? t.length : 0} / 600</span></h3><div class="pad">
+      ${inp(t, { ta: 1, focus: EDIT || !t, ph: LANG === 'en' ? 'About us, in English' : 'Ի՞նչ իմանա ուղևորը ձեր մասին', label: 'Մեր մասին' })}${!t && !EMPTY ? `<p class="hint">Հայերենը՝ «${T.about.hy.slice(0, 48)}…»</p>` : ''}</div></div>`
+  } else if (SEC === 'legal') {
+    body = `<div class="grp"><h3>Հղումներ<span class="sub">${LN[LANG][1]}</span></h3>
+        <div class="ch"><span class="l"><i data-lucide="file-text"></i>Պայմաններ</span>${inp(v(T.terms, LANG), { mono: 1, ph: 'https://…', label: 'Օգտագործման պայմաններ' })}<a class="btn ghost icon s" href="#" aria-label="Բացել"><i data-lucide="external-link"></i></a></div>
+        <div class="ch"><span class="l"><i data-lucide="shield"></i>Գաղտնիություն</span>${inp(v(T.privacy, LANG), { mono: 1, ph: 'https://…', label: 'Գաղտնիության քաղաքականություն' })}<a class="btn ghost icon s" href="#" aria-label="Բացել"><i data-lucide="external-link"></i></a></div></div>
+      <div class="grp"><h3>Ընդունում</h3><div class="pad wrapchk" style="display:flex;flex-direction:column;gap:8px">
+        <span class="check on"><i class="b"></i>Մուտքի էկրանին՝ «Ընդունում եմ Պայմանները և Գաղտնիության քաղաքականությունը»</span>
+        <span class="check"><i class="b"></i>Նոր տարբերակից հետո կրկին հարցնել բոլորին</span>
+        <p class="hint" style="margin:0">Պայմանները խմբագրվել են <span class="mono">01.10.2026</span> · Գոհար Մ.</p></div></div>`
+  } else if (SEC === 'faq') {
+    body = `${miss('faq', LANG) ? missNote(`${miss('faq', LANG)} հարց`) : ''}<div class="grp"><h3>Հարցեր<span class="sub num">${T.faq.length} · քաշեք՝ հերթը փոխելու</span><span class="end"><button class="btn secondary s"><i data-lucide="plus"></i>Նոր հարց</button></span></h3>
+      ${(EMPTY ? [] : T.faq).map(([qq, a], i) => { const t = qq[LANG], open = i === 0
+        return `<div class="faq${t ? '' : ' miss'}${open ? ' open' : ''}"><i data-lucide="grip-vertical"></i><b>${t || `${qq.hy} <span class="faint" style="font-weight:400">· ${LN[LANG][0]} չկա</span>`}</b><span class="lcs" style="grid-column:3">${t ? '' : `<button class="btn ghost s">Թարգմանել</button>`}</span>
+          ${open ? `<div style="grid-column:2 / 4;margin-top:6px">${inp(a[LANG], { ta: 1, focus: EDIT, label: 'Պատասխան' })}</div>` : ''}</div>` }).join('')}
+      ${EMPTY ? '<div class="pad faint" style="font:var(--c-small)">Հարց դեռ չկա · ուղևորը «Հաճախ տրվող հարցեր» տողը չի տեսնի</div>' : ''}</div>`
+  } else if (SEC === 'sms') {
+    const bad = ST === 'invalid' && LANG === 'hy', t = bad ? 'Ձեր մուտքի կոդը։ Մի՛ փոխանցեք այն ոչ մեկին։' : v(T.sms, LANG), n = t ? t.replace('{code}', '4821').length : 0
+    body = `<div class="grp"><h3>Մուտքի կոդ<span class="sub">${LN[LANG][1]}</span><span class="end cnt">${n} / 70 · ${n > 70 ? 2 : 1} SMS</span></h3><div class="pad">
+        ${inp(t, { ta: 1, tok: 1, focus: bad, err: bad ? 1 : 0, label: 'SMS-ի տեքստ', ph: '{code} — …' })}
+        ${bad ? '<p class="hint err" id="er1">{code}-ը պարտադիր է․ առանց դրա ուղևորը կոդ չի ստանա</p>' : ''}
+        <div class="vars">Տեղադրել՝<span class="tag">{code}</span>· միայն այս մեկը</div></div></div>
+      <div class="notice neutral"><i data-lucide="info"></i><span>Հայերեն և ռուսերեն SMS-ը 70 նիշ է մեկ հաղորդագրությունում (Unicode)։ Ուղևորությունների մասին SMS չենք ուղարկում՝ միայն ծանուցում։ Ուղարկողի անունը՝ Ինտեգրումներ → SMS։</span></div>`
+  } else {
+    body = `${miss('push', LANG) ? missNote(`${miss('push', LANG)} ծանուցում`) : ''}<div class="grp"><h3>Ծանուցումներ<span class="sub">վերնագիր · տեքստ</span></h3>
+      ${(EMPTY ? [] : T.push).map(([k, w, t], i) => { const x = t[LANG]
+        return `<div class="tpl"><span class="k"><span class="tag">${k}</span>${w}${x ? '' : ` <span class="lc miss"><i data-lucide="triangle-alert"></i>${LN[LANG][0]} չկա</span>`}</span>
+          ${inp(x ? x[0] : '', { ph: t.hy[0], tok: 1, label: 'Վերնագիր', focus: EDIT && i === 0 })}${inp(x ? x[1] : '', { ph: t.hy[1], tok: 1, label: 'Տեքստ' })}</div>` }).join('')}</div>
+      <div class="vars" style="margin:0">Փոփոխականներ՝${['driver', 'car', 'plate', 'eta', 'amount', 'time', 'pickup', 'lead'].map((k) => `<span class="tag">{${k}}</span>`).join('')}</div>`
+  }
+
+  if (LOAD) {
+    ed.innerHTML = `<div class="card-h"><i class="sk" style="width:120px"></i></div><div class="ed" aria-busy="true">${[0, 1, 2, 3].map(() => '<div class="grp pad"><i class="sk" style="width:40%;margin-bottom:10px"></i><i class="sk" style="width:100%;height:32px"></i></div>').join('')}</div><p class="sr" role="status">Բեռնվում է</p>`
+    pv.innerHTML = '<div class="phone"><div class="in"><i class="sk" style="width:60%;height:28px;margin:12px 0 20px"></i><i class="sk" style="height:200px"></i></div></div>'
+  } else if (ERR) {
+    ed.innerHTML = `<div class="card-h"><h2 id="te">${SECS.find(([k]) => k === SEC)[2]}</h2></div><div class="ed"><div class="notice red" role="alert"><i data-lucide="circle-alert"></i><span class="grow"><b>Չհաջողվեց բեռնել</b><br>Տեքստերը չեն ցուցադրվում, որ չխմբագրեք հին տարբերակը։ Ուղևորի հավելվածը շարունակում է ցույց տալ վերջին պահվածը։</span><button class="btn secondary s"><i data-lucide="rotate-cw"></i>Կրկնել</button></div></div>`
+    pv.innerHTML = '<span class="cap"><i data-lucide="eye-off"></i>Նախադիտումը՝ բեռնվելուց հետո</span>'
+  } else {
+    ed.innerHTML = tabs + `<div class="scroll-y grow"><div class="ed">${body}</div></div>` + foot()
+    /* ── Preview in the chosen language (fallback to hy, marked). ── */
+    const UI = { help: { hy: 'Օգնություն', ru: 'Помощь', en: 'Help' }, call: { hy: 'Զանգել գրասենյակ', ru: 'Позвонить в офис', en: 'Call the office' }, wa: { hy: 'Գրել WhatsApp-ով', ru: 'Написать в WhatsApp', en: 'Message on WhatsApp' },
+      tg: { hy: 'Գրել Telegram-ով', ru: 'Написать в Telegram', en: 'Message on Telegram' }, mail: { hy: 'Գրել նամակ', ru: 'Написать письмо', en: 'Send an email' }, faq: { hy: 'Հաճախ տրվող հարցեր', ru: 'Частые вопросы', en: 'FAQ' },
+      legal: { hy: 'Իրավական', ru: 'Правовая информация', en: 'Legal' }, terms: { hy: 'Օգտագործման պայմաններ', ru: 'Условия использования', en: 'Terms of use' }, priv: { hy: 'Գաղտնիության քաղաքականություն', ru: 'Политика конфиденциальности', en: 'Privacy policy' },
+      about: { hy: 'Մեր մասին', ru: 'О нас', en: 'About us' } }
+    const u = (k) => UI[k][LANG]
+    const row = (ic, t, val) => `<div class="r-row"><i data-lucide="${ic}"></i><span>${t}</span>${val ? `<span class="v">${val}</span>` : '<i data-lucide="chevron-right" style="margin-left:auto;width:18px;height:18px"></i>'}</div>`
+    const fb = (on) => (on ? `<div class="fb"><i data-lucide="languages"></i>${{ hy: '', ru: 'Нет перевода · показан армянский', en: 'No translation · Armenian shown' }[LANG]}</div>` : '')
+    let screen = '', cls = ''
+    if (SEC === 'push') {
+      cls = 'lock'
+      const two = T.push.filter((_, i) => i === 0 || i === 3).map(([, , t]) => [t[LANG] || t.hy, !t[LANG]])
+      screen = `<div class="clk">9:41</div><div class="dt">${{ hy: 'Ուրբաթ, 9 հոկտեմբերի', ru: 'Пятница, 9 октября', en: 'Friday, 9 October' }[LANG]}</div>
+        ${two.map(([[a, b], f]) => `<div class="nt"><span class="ap"><i data-lucide="car-taxi-front"></i></span><b>${fill(a)}</b><time>${{ hy: 'հիմա', ru: 'сейчас', en: 'now' }[LANG]}</time><span class="tx">${fill(b)}${f && LANG !== 'hy' ? ' <i data-lucide="languages" style="width:14px;height:14px;vertical-align:-2px"></i>' : ''}</span></div>`).join('')}`
+    } else if (SEC === 'sms') {
+      cls = 'sms'
+      const t = ST === 'invalid' && LANG === 'hy' ? null : EMPTY ? null : T.sms[LANG]
+      screen = `<div class="who">SMS</div>${t ? `<div class="bub">${fill(t)}</div>` : `<div class="fb" style="color:var(--danger-c)"><i data-lucide="circle-alert"></i>${{ hy: 'Կոդ չի ուղարկվի', ru: 'Код не будет отправлен', en: 'No code would be sent' }[LANG]}</div>`}`
+    } else if (SEC === 'about') {
+      const t = EMPTY ? '' : T.about[LANG] || T.about.hy
+      screen = `<div class="r-h"><i data-lucide="chevron-left" style="width:26px;height:26px"></i>${u('about')}</div>${fb(!EMPTY && !T.about[LANG])}<div class="r-p">${t || '<span style="color:var(--ink-faint)">—</span>'}</div>`
+    } else if (SEC === 'faq') {
+      screen = `<div class="r-h"><i data-lucide="chevron-left" style="width:26px;height:26px"></i>${u('faq')}</div>${fb(miss('faq', LANG) > 0)}<div class="r-grp">${(EMPTY ? [] : T.faq).slice(0, 7).map(([qq]) => row('circle-help', qq[LANG] || qq.hy)).join('')}</div>`
+    } else {
+      screen = `<div class="r-h"><i data-lucide="chevron-left" style="width:26px;height:26px"></i>${u('help')}</div>
+        <div class="r-grp">${EMPTY ? '' : row('phone', u('call'), D.phone) + row('message-circle', u('wa')) + row('send', u('tg')) + row('mail', u('mail'))}${EMPTY ? '' : row('circle-help', u('faq'))}</div>
+        ${EMPTY ? '' : `<div style="font:400 14px/18px var(--font);color:var(--ink-muted);margin:8px 16px 0">${T.hours[LANG]}</div>`}
+        <div class="r-sect">${u('legal')}</div><div class="r-grp">${row('file-text', u('terms'))}${row('shield', u('priv'))}${row('info', u('about'))}</div>`
+    }
+    pv.innerHTML = `<div class="phone ${cls}"${cls === 'lock' ? ' data-bg="#2C3830"' : ''} aria-label="Ուղևորի հավելվածի նախադիտում · ${LN[LANG][1]}"><div class="in">${screen}</div></div>
+      <span class="cap"><i data-lucide="smartphone"></i>${LN[LANG][1]} · ${{ contact: 'Հաշիվ → Օգնություն', about: 'Օգնություն → Մեր մասին', legal: 'Օգնություն → Իրավական', faq: 'Օգնություն → Հարցեր', sms: 'մուտքի SMS', push: 'կողպված էկրան' }[SEC]}</span>`
+  }
+  icons()
+  document.documentElement.dataset.mapReady = 'none'
+</script>
+</body>
+</html>
