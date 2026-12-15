@@ -106,9 +106,11 @@
 
   /* ── Free call (in-app), plan 2026-12-15 part 2 ── */
   .nocalls { display: flex; gap: var(--s2); align-items: flex-start; padding: var(--s3); border-radius: var(--r-card); background: var(--warn-soft); font: var(--t-secondary); color: var(--ink); margin: 0 0 var(--s2); }
-  .nocalls svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+  .nocalls svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--warn); }
+  .nocalls.plain { background: var(--surface); box-shadow: var(--e1); } .nocalls.plain svg { color: var(--ink-2); }
+  .callscr .nocalls { width: 100%; margin-top: var(--s5); text-align: left; }
   .nocalls b { display: block; font: var(--t-body-strong); }
-  .callscr { position: absolute; inset: 0; z-index: 45; background: var(--ground); display: flex; flex-direction: column; align-items: center; padding: 104px var(--margin) 64px; }
+  .callscr { position: absolute; inset: 0; z-index: 28; background: var(--ground); display: flex; flex-direction: column; align-items: center; padding: 104px var(--margin) 64px; }
   .callscr .ord { font: var(--t-secondary); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .callscr .cav { width: 104px; height: 104px; margin-top: var(--s4); border-radius: 50%; background: var(--surface); box-shadow: var(--e1); display: grid; place-items: center; font: var(--t-large); color: var(--ink); }
   .callscr .nm { font: var(--t-large); color: var(--ink); margin-top: var(--s4); white-space: nowrap; }
@@ -121,18 +123,25 @@
   .callscr .rec svg { width: 14px; height: 14px; }
   .callscr .ctl { margin-top: auto; display: flex; align-items: flex-start; justify-content: center; gap: var(--s4); width: 100%; }
   .callscr .out { margin-top: auto; width: 100%; }
-  .cbtn { width: 100px; display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+  .callscr .out .btn { height: var(--h-sec); margin-top: var(--s3); }
+  .callscr .down, .callscr .shut { position: absolute; top: 58px; width: var(--h-sec); height: var(--h-sec); border-radius: 50%; background: var(--surface); box-shadow: var(--e1); display: grid; place-items: center; color: var(--ink); }
+  .callscr .down { left: 16px; } .callscr .shut { right: 16px; }
+  .callscr .down svg, .callscr .shut svg { width: 24px; height: 24px; }
+  /* the call never hides the road: the chevron goes back to the ride, this bar (56, a moving-car target) brings the call back */
+  .callbar { position: absolute; z-index: 29; top: 58px; left: 16px; right: 16px; height: var(--h-sec); border-radius: var(--r-pill); background: var(--brand); color: var(--on-brand); display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s5); font: var(--t-headline); white-space: nowrap; box-shadow: var(--e2); }
+  .callbar svg { width: 22px; height: 22px; } .callbar b { margin-left: auto; font: var(--t-headline); font-variant-numeric: tabular-nums; }
+  .ssub { font: var(--t-body); color: var(--ink-2); margin: calc(-1 * var(--s3)) 0 var(--s3); white-space: nowrap; }
+  .cbtn { flex: 1; max-width: 100px; display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
   .cbtn .w { height: var(--h-drive); display: grid; place-items: center; }
   .cbtn .o { width: 64px; height: 64px; border-radius: 50%; background: var(--surface); box-shadow: var(--e1); display: grid; place-items: center; color: var(--ink); }
   .cbtn .o svg { width: 26px; height: 26px; stroke-width: 1.75; }
   .cbtn.on .o { background: var(--ink); color: var(--surface); box-shadow: none; }
-  .cbtn.end .o { width: var(--h-drive); height: var(--h-drive); background: var(--danger); color: var(--on-brand); box-shadow: none; }
+  .cbtn.end .o { width: var(--h-drive); height: var(--h-drive); background: #C81E1E; color: #FFFFFF; box-shadow: none; } /* one filled red in every theme: 5.9:1 */
   .cbtn.end .o svg { width: 30px; height: 30px; }
-  :root[data-theme="dark"] .cbtn.end .o { color: var(--ground); }
-  .cbtn .l { font: var(--t-secondary); color: var(--ink-2); text-align: center; white-space: nowrap; }
+  .cbtn .l { font: var(--t-secondary); color: var(--ink-2); text-align: center; }
   /* Sheets over the ride (call, cancel) */
   .stitle { font: var(--t-title); color: var(--ink); white-space: nowrap; margin: var(--s1) 0 var(--s4); }
-  .callrow { display: flex; align-items: center; gap: var(--s3); height: 72px; width: 100%; text-align: left; }
+  .callrow { display: flex; align-items: center; gap: var(--s3); min-height: var(--h-drive); width: 100%; text-align: left; }
   .callrow + .callrow { border-top: 1px solid var(--hairline); }
   /* p1p2 · SOS (D39, drawn ahead) and a destination changed by the dispatcher (D22). */
   .sos .sh { display: flex; align-items: center; gap: var(--s3); margin: var(--s1) 0 var(--s4); }
@@ -152,7 +161,7 @@
   .callrow .av svg { width: 22px; height: 22px; }
   .callrow .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .callrow .t1 { font: var(--t-body-strong); color: var(--ink); white-space: nowrap; }
-  .callrow .t2 { font: var(--t-secondary); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .callrow .t2 { font: var(--t-secondary); color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .callrow .ph { width: 56px; height: 56px; border-radius: 50%; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; flex: none; }
   .callrow .ph.q { background: var(--surface-2); color: var(--ink); }
   .callrow .ph svg { width: 24px; height: 24px; }
@@ -496,52 +505,82 @@
        fleet's call line. No number is shown anywhere: the driver never learns it (owner). -->
   <section class="sheet top" data-s="call" data-sheet="modal" role="dialog" aria-label="Զանգել">
     <div class="grabber"></div>
-    <div class="stitle">Զանգել</div>
-    <button class="callrow"><span class="av">Ա</span><span class="txt"><span class="t1">Աննա · ուղևոր</span><span class="t2">Անվճար զանգ հավելվածով</span></span><span class="ph"><i data-lucide="phone-call"></i></span></button>
-    <button class="callrow"><span class="av"><i data-lucide="phone"></i></span><span class="txt"><span class="t1">Զանգել հեռախոսով</span><span class="t2">Eco Taxi-ի համարով · ուղևորին</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
+    <div class="stitle">Զանգել</div><div class="ssub">Աննա · ուղևոր</div>
+    <button class="callrow"><span class="av"><i data-lucide="phone-call"></i></span><span class="txt"><span class="t1">Անվճար զանգ</span><span class="t2">Հավելվածով</span></span><span class="ph"><i data-lucide="phone-call"></i></span></button>
+    <button class="callrow"><span class="av"><i data-lucide="smartphone"></i></span><span class="txt"><span class="t1">Զանգել հեռախոսով</span><span class="t2">Eco Taxi-ի համարով</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
     <button class="callrow"><span class="av"><i data-lucide="headset"></i></span><span class="txt"><span class="t1">Դիսպետչեր</span><span class="t2">Eco Taxi · 24/7</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
     <button class="btn btn-quiet" style="margin-top:var(--s4)">Փակել</button>
   </section>
   <!-- The rider's phone cannot be rung in the app (old build, notifications or microphone off), or free calls are switched off: no free-call row at all. -->
   <section class="sheet top" data-s="call-phone" data-sheet="modal" role="dialog" aria-label="Զանգել">
     <div class="grabber"></div>
-    <div class="stitle">Զանգել</div>
-    <button class="callrow"><span class="av">Ա</span><span class="txt"><span class="t1">Աննա · ուղևոր</span><span class="t2">Հեռախոսով · Eco Taxi-ի համարով</span></span><span class="ph"><i data-lucide="phone"></i></span></button>
+    <div class="stitle">Զանգել</div><div class="ssub">Աննա · ուղևոր</div>
+    <button class="callrow"><span class="av"><i data-lucide="smartphone"></i></span><span class="txt"><span class="t1">Զանգել հեռախոսով</span><span class="t2">Eco Taxi-ի համարով</span></span><span class="ph"><i data-lucide="phone"></i></span></button>
     <button class="callrow"><span class="av"><i data-lucide="headset"></i></span><span class="txt"><span class="t1">Դիսպետչեր</span><span class="t2">Eco Taxi · 24/7</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
     <button class="btn btn-quiet" style="margin-top:var(--s4)">Փակել</button>
   </section>
   <!-- «Don't call me» (extras.noCalls, design §5.1): the wish is shown, both buttons stay — the rider may still have to be found at the pickup. -->
   <section class="sheet top" data-s="call-nocalls" data-sheet="modal" role="dialog" aria-label="Զանգել">
     <div class="grabber"></div>
-    <div class="stitle">Զանգել</div>
+    <div class="stitle">Զանգել</div><div class="ssub">Աննա · ուղևոր</div>
     <div class="nocalls" role="status"><i data-lucide="phone-off"></i><span><b>Ուղևորը խնդրել է չզանգել</b>Զանգեք միայն անհրաժեշտության դեպքում</span></div>
-    <button class="callrow"><span class="av">Ա</span><span class="txt"><span class="t1">Աննա · ուղևոր</span><span class="t2">Անվճար զանգ հավելվածով</span></span><span class="ph"><i data-lucide="phone-call"></i></span></button>
-    <button class="callrow"><span class="av"><i data-lucide="phone"></i></span><span class="txt"><span class="t1">Զանգել հեռախոսով</span><span class="t2">Eco Taxi-ի համարով · ուղևորին</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
+    <button class="callrow"><span class="av"><i data-lucide="phone-call"></i></span><span class="txt"><span class="t1">Անվճար զանգ</span><span class="t2">Հավելվածով</span></span><span class="ph"><i data-lucide="phone-call"></i></span></button>
+    <button class="callrow"><span class="av"><i data-lucide="smartphone"></i></span><span class="txt"><span class="t1">Զանգել հեռախոսով</span><span class="t2">Eco Taxi-ի համարով</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
     <button class="callrow"><span class="av"><i data-lucide="headset"></i></span><span class="txt"><span class="t1">Դիսպետչեր</span><span class="t2">Eco Taxi · 24/7</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
     <button class="btn btn-quiet" style="margin-top:var(--s4)">Փակել</button>
   </section>
 
   <!-- ── In-app call screen: a full-screen task over the ride. Hang-up is the one 76 dp control; mute and speaker are 64. The pickup
        line stays because that is what the call is usually about. ── -->
-  <section class="callscr" data-s="incall-ringing incall-live incall-noanswer" role="dialog" aria-label="Զանգ ուղևորի հետ">
+  <section class="callscr" data-s="incall-ringing incall-connecting incall-in-connecting incall-live incall-live-muted incall-reconnecting incall-noanswer incall-busy incall-unavailable incall-failed incall-ended" role="dialog" aria-modal="true" aria-label="Զանգ ուղևորի հետ">
+    <button class="down" data-s="incall-ringing incall-connecting incall-in-connecting incall-live incall-live-muted incall-reconnecting" aria-label="Վերադառնալ ուղևորությանը՝ զանգը չավարտելով"><i data-lucide="chevron-down"></i></button>
+    <button class="shut" data-s="incall-noanswer incall-busy incall-unavailable incall-failed incall-ended" aria-label="Փակել"><i data-lucide="x"></i></button>
     <div class="ord">Eco Taxi · պատվեր № 251215-0042</div>
     <span class="cav">Ա</span>
     <div class="nm">Աննա · ուղևոր</div>
     <div class="where"><i data-lucide="map-pin"></i>Մաշտոցի պող. 37</div>
     <div class="st dots" data-s="incall-ringing" role="status">Զանգում ենք</div>
-    <div class="st timer" data-s="incall-live" role="timer" aria-label="Զանգի տևողությունը">0:42</div>
-    <div class="rec" data-s="incall-live"><i data-lucide="disc"></i>Զանգը կարող է ձայնագրվել</div>
+    <div class="st dots" data-s="incall-connecting" role="status">Միանում է</div>
+    <!-- The rider called: this phone rang on the system's own call screen; ours starts here, after Answer. -->
+    <div class="st" data-s="incall-in-connecting" role="status">Ուղևորը զանգում է · միանում է…</div>
+    <div class="st timer" data-s="incall-live incall-live-muted" role="timer" aria-label="Զանգի տևողությունը">0:42</div>
+    <div class="rec" data-s="incall-live incall-live-muted"><i data-lucide="disc"></i>Զանգը կարող է ձայնագրվել</div>
+    <div class="st dots" data-s="incall-reconnecting" role="status">Կապը վերականգնվում է</div>
+    <div class="rec" data-s="incall-reconnecting"><i data-lucide="wifi-off"></i>Ինտերնետը թույլ է</div>
     <div class="st" data-s="incall-noanswer" role="status">Ուղևորը չպատասխանեց</div>
-    <div class="ctl" data-s="incall-ringing incall-live">
-      <button class="cbtn" aria-pressed="false" aria-label="Խոսափող"><span class="w"><span class="o"><i data-lucide="mic"></i></span></span><span class="l">Խոսափող</span></button>
-      <button class="cbtn end" aria-label="Ավարտել"><span class="w"><span class="o"><i data-lucide="phone-off"></i></span></span><span class="l">Ավարտել</span></button>
-      <button class="cbtn on" aria-pressed="true" aria-label="Բարձրախոսը միացված է"><span class="w"><span class="o"><i data-lucide="volume-2"></i></span></span><span class="l">Միացված է</span></button>
+    <div class="st" data-s="incall-ended" role="status">Զանգն ավարտվեց · <b style="font:var(--t-body-strong);color:var(--ink);font-variant-numeric:tabular-nums">2:14</b></div>
+    <div class="nocalls" data-s="incall-busy" role="status"><i data-lucide="phone-incoming"></i><span><b>Գիծը զբաղված է</b>Այս պատվերով արդեն զանգ կա։ Փորձեք մի փոքր ուշ</span></div>
+    <div class="nocalls plain" data-s="incall-unavailable" role="status"><i data-lucide="info"></i><span><b>Անվճար զանգը հիմա հասանելի չէ</b>Զանգեք հեռախոսով</span></div>
+    <div class="nocalls" data-s="incall-failed" role="alert" style="background:var(--danger-soft)"><i data-lucide="wifi-off" style="color:var(--danger)"></i><span><b>Կապը չստացվեց</b>Ստուգեք ինտերնետը կամ զանգեք հեռախոսով</span></div>
+    <div class="ctl" data-s="incall-ringing incall-connecting incall-in-connecting incall-live incall-reconnecting">
+      <button class="cbtn" aria-pressed="false" aria-label="Անջատել խոսափողը"><span class="w"><span class="o"><i data-lucide="mic"></i></span></span><span class="l">Խոսափող</span></button>
+      <button class="cbtn end" aria-label="Ավարտել զանգը"><span class="w"><span class="o"><i data-lucide="phone-off"></i></span></span><span class="l">Ավարտել</span></button>
+      <button class="cbtn on" aria-pressed="true" aria-label="Ձայնի ելք՝ բարձրախոս"><span class="w"><span class="o"><i data-lucide="volume-2"></i></span></span><span class="l">Բարձրախոս</span></button>
     </div>
-    <div class="out" data-s="incall-noanswer">
-      <button class="btn btn-brand"><i data-lucide="phone"></i>Զանգել հեռախոսով</button>
-      <button class="btn btn-line" style="margin-top:var(--s2)">Փակել</button>
+    <div class="ctl" data-s="incall-live-muted">
+      <button class="cbtn on" aria-pressed="true" aria-label="Անջատել խոսափողը"><span class="w"><span class="o"><i data-lucide="mic-off"></i></span></span><span class="l">Առանց ձայնի</span></button>
+      <button class="cbtn end" aria-label="Ավարտել զանգը"><span class="w"><span class="o"><i data-lucide="phone-off"></i></span></span><span class="l">Ավարտել</span></button>
+      <button class="cbtn on" aria-pressed="true" aria-label="Ձայնի ելք՝ բարձրախոս"><span class="w"><span class="o"><i data-lucide="volume-2"></i></span></span><span class="l">Բարձրախոս</span></button>
+    </div>
+    <div class="out" data-s="incall-noanswer incall-unavailable">
+      <button class="go"><i data-lucide="phone"></i>Զանգել հեռախոսով</button>
+      <button class="btn btn-quiet on-ground">Փակել</button>
+    </div>
+    <div class="out" data-s="incall-busy">
+      <button class="go"><i data-lucide="phone-call"></i>Զանգել կրկին</button>
+      <button class="btn btn-quiet on-ground">Փակել</button>
+    </div>
+    <div class="out" data-s="incall-failed">
+      <button class="go"><i data-lucide="phone-call"></i>Փորձել կրկին</button>
+      <button class="btn btn-quiet on-ground"><i data-lucide="phone"></i>Զանգել հեռախոսով</button>
+    </div>
+    <div class="out" data-s="incall-ended">
+      <button class="go" style="background:var(--surface);color:var(--ink);box-shadow:var(--e1)">Փակել</button>
     </div>
   </section>
+  <!-- Back on the ride with the call still on (review, Gemini): the road and «Տեղում եմ» stay in reach; the bar returns to the call.
+       An offer that arrives during a call takes the screen as always and rings over the call; this same bar stays above it. -->
+  <button class="callbar" data-s="incall-minimised" aria-label="Վերադառնալ զանգին"><i data-lucide="phone-call"></i>Վերադառնալ զանգին<b>0:42</b></button>
 
   <!-- ── MoreSheet: cancel or give back (D19, components/ride/sheets.tsx). UX audit: two outcomes first, reasons only after «Չեղարկել» ── -->
   <section class="sheet top more" data-s="cancel" data-sheet="modal" role="dialog" aria-label="Ի՞նչ անել պատվերի հետ">
@@ -591,12 +630,12 @@
 <script>
   const st0 = new URLSearchParams(location.search).get('state') || 'assigned'
   /* The clock follows ECO.RIDE: assigned 9:41, at the pickup 9:45, riding 9:47, dropped 9:51. */
-  statusBar(document.getElementById('s'), { enroute: '9:43', arrived: '9:45', noshow: '9:50', noshowsent: '9:51', offline: '9:45', call: '9:45', 'call-phone': '9:45', 'call-nocalls': '9:45', 'incall-ringing': '9:45', 'incall-live': '9:46', 'incall-noanswer': '9:46', cancel: '9:45', 'cancel-reason': '9:45', inprogress: '9:47', done: '9:51', 'done-nfc': '9:51', 'done-card': '9:51', 'done-nfc-failed': '9:52', 'done-declined': '9:51', 'done-timeout': '9:52', paychanged: '9:48', chat: '9:43', 'company-inprogress': '9:47', 'company-done': '9:51', changed: '9:43', destchanged: '9:48', sos: '9:48' }[st0] || '9:41')
+  statusBar(document.getElementById('s'), { enroute: '9:43', arrived: '9:45', noshow: '9:50', noshowsent: '9:51', offline: '9:45', call: '9:45', 'call-phone': '9:45', 'call-nocalls': '9:45', 'incall-ringing': '9:45', 'incall-connecting': '9:45', 'incall-in-connecting': '9:45', 'incall-live': '9:46', 'incall-live-muted': '9:46', 'incall-reconnecting': '9:46', 'incall-minimised': '9:46', 'incall-noanswer': '9:46', 'incall-busy': '9:46', 'incall-unavailable': '9:46', 'incall-failed': '9:46', 'incall-ended': '9:48', cancel: '9:45', 'cancel-reason': '9:45', inprogress: '9:47', done: '9:51', 'done-nfc': '9:51', 'done-card': '9:51', 'done-nfc-failed': '9:52', 'done-declined': '9:51', 'done-timeout': '9:52', paychanged: '9:48', chat: '9:43', 'company-inprogress': '9:47', 'company-done': '9:51', changed: '9:43', destchanged: '9:48', sos: '9:48' }[st0] || '9:41')
   const st = D.init([
     ['assigned', 'Assigned · On my way'], ['enroute', 'En route · Arrived (guidance)'], ['arrived', 'Arrived · wait, slide Start'],
     ['noshow', 'No-show available (5:00+)'], ['noshowsent', 'No-show raised'], ['inprogress', 'In progress · slide Complete'],
     ['done', 'Complete · collect cash · fleet: «Վերցնում եմ NFC-ով» switch'], ['done-nfc', 'Complete · NFC (switched from cash) · take it in the ACBA app, wait, driver confirms (1 122 ֏) · «Վերցնում եմ կանխիկ»'], ['paychanged', 'Rider switched to card (in ride)'], ['done-card', 'Complete · paid by card'], ['done-nfc-failed', 'Complete · NFC marked «Չստացվեց» → retry 1 122 ֏ or «Վերցնում եմ կանխիկ» 1 100 ֏'], ['done-declined', 'Complete · card declined → rider retries (1:00 clock), cash at once optional'], ['done-timeout', 'Complete · clock ran out → ride is cash, collect 1 100 ֏'], ['forced', 'Forced acknowledgement'], ['offline', 'Offline · actions will sync'],
-    ['call', 'Call sheet · free call first'], ['call-phone', 'Call sheet · phone only'], ['call-nocalls', 'Call sheet · rider asked not to be called'], ['incall-ringing', 'In-app call · ringing'], ['incall-live', 'In-app call · live'], ['incall-noanswer', 'In-app call · no answer'], ['cancel', 'Cancel or give back'], ['cancel-reason', 'Cancel · reason (after Cancel)'], ['chat', 'Chat · quick replies (ahead)'],
+    ['call', 'Call sheet · free call first'], ['call-phone', 'Call sheet · phone only'], ['call-nocalls', 'Call sheet · rider asked not to be called'], ['incall-ringing', 'In-app call · ringing'], ['incall-connecting', 'In-app call · connecting'], ['incall-in-connecting', 'In-app call · the rider called, connecting'], ['incall-live', 'In-app call · live'], ['incall-live-muted', 'In-app call · muted'], ['incall-reconnecting', 'In-app call · reconnecting'], ['incall-minimised', 'In-app call · back on the ride'], ['incall-noanswer', 'In-app call · no answer'], ['incall-busy', 'In-app call · line busy'], ['incall-unavailable', 'In-app call · not available now'], ['incall-failed', 'In-app call · failed'], ['incall-ended', 'In-app call · ended'], ['cancel', 'Cancel or give back'], ['cancel-reason', 'Cancel · reason (after Cancel)'], ['chat', 'Chat · quick replies (ahead)'],
     ['company-inprogress', 'Company ride · in progress'], ['company-done', 'Company ride · complete, collect nothing'],
     ['changed', 'Order cancelled (mid-approach)'],
     ['destchanged', 'Destination changed by dispatcher (re-priced)'], ['sos', 'SOS · alert dispatcher / 112 (ahead)'],
@@ -607,11 +646,11 @@
   const A = ROUTES.driverToPickup.pts, B = ROUTES.pickupToDrop.pts
   const bear = (p, q) => Math.atan2((q[1] - p[1]) * Math.cos(p[0] * Math.PI / 180), q[0] - p[0]) * 180 / Math.PI
   const car = (pts, i) => `<div class="me">${carTop(bear(pts[i], pts[Math.min(i + 2, pts.length - 1)]), 'var(--brand)', 'rgb(255 255 255 / .75)')}</div>`
-  const CALLS = ['call', 'call-phone', 'call-nocalls'], INCALL = ['incall-ringing', 'incall-live', 'incall-noanswer']
+  const CALLS = ['call', 'call-phone', 'call-nocalls'], INCALL = ['incall-ringing', 'incall-connecting', 'incall-in-connecting', 'incall-live', 'incall-live-muted', 'incall-reconnecting', 'incall-minimised', 'incall-noanswer', 'incall-busy', 'incall-unavailable', 'incall-failed', 'incall-ended']
   const base = [...CALLS, ...INCALL, 'cancel', 'cancel-reason'].includes(st) ? 'arrived' : st === 'chat' ? 'enroute' : { 'company-inprogress': 'inprogress', 'company-done': 'done', 'done-nfc': 'done', 'done-card': 'done', 'done-nfc-failed': 'done', 'done-declined': 'done', 'done-timeout': 'done', paychanged: 'inprogress', sos: 'inprogress' }[st] || st
   const main = document.querySelector('.sheet[data-sheet]:not([hidden]):not(.top)') || (st === 'sos' ? document.querySelector('.sheet[data-s~="inprogress"]') : document.querySelector('.sheet[data-s~="arrived"]'))
   if (st === 'sos') main.hidden = false
-  if ([...CALLS, ...INCALL, 'cancel', 'cancel-reason', 'chat', 'sos'].includes(st)) { main.hidden = false; for (const el of [main, document.getElementById('fab'), document.getElementById('map'), ...document.querySelectorAll('.guide:not([hidden])')]) { el.dataset.overlay = ''; el.setAttribute('aria-hidden', 'true') } }
+  if ([...CALLS, ...INCALL, 'cancel', 'cancel-reason', 'chat', 'sos'].includes(st)) { main.hidden = false; if (st !== 'incall-minimised') for (const el of [main, document.getElementById('fab'), document.getElementById('map'), ...document.querySelectorAll('.guide:not([hidden])')]) { el.dataset.overlay = ''; el.setAttribute('aria-hidden', 'true') } }
   const sheetH = main.offsetHeight
   document.getElementById('fab').style.bottom = (sheetH + 12) + 'px'
   const topPad = { enroute: 200, inprogress: 200, destchanged: 200, offline: 140 }[base] || 110
