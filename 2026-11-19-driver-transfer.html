@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>Driver transfer</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="driver.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="mapgl.local.js"></script>
+<script src="kit.js"></script>
+<script src="routes.js"></script>
+<script src="driver.js"></script>
+<style>
+  /* Transfer as an order type (owner 19 Nov; spec 2026-11-19-transfer-order-type-design.md). The driver's flow is a
+     pre-order's; what changes is that it SAYS Transfer everywhere it appears, and carries the flight and the passenger.
+     ?state=offer (default) — the offer: the badge in the context line, the fixed price marked «Ֆիքսված», the flight block,
+       the passenger's name. The passenger's phone is not on the offer (it is sent once the driver holds the ride).
+     ?state=ride — the accepted ride's sheet: badge, flight, passenger name + call, the sign to hold, fixed price.
+     The pre-order list and details already carry the badge (driver-preorders.html ?state=transfer, 14 Oct). */
+  .trfbadge { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-pill); background: var(--ink); color: var(--surface); font: var(--t-caption); font-weight: 600; white-space: nowrap; }
+  .trfbadge svg { width: 14px; height: 14px; }
+  .flight { border-radius: var(--r-card); background: var(--surface-2); padding: var(--s3) var(--s4); display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s3); }
+  .flight .f1 { font: var(--t-body-strong); color: var(--ink); white-space: nowrap; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .flight .f1 svg { width: 18px; height: 18px; }
+  .flight { margin: 0 0 var(--s3); min-width: 0; } .flight .f2 { font: var(--t-secondary); color: var(--ink-2); min-width: 0; font-variant-numeric: tabular-nums; }
+  .flight .r { text-align: right; }
+  .flight .sign { grid-column: 1 / -1; margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--hairline); font: var(--t-secondary); color: var(--ink-2); }
+  .flight .sign b { color: var(--ink); font-weight: 600; letter-spacing: .3px; }
+  .fixed { display: inline-flex; align-items: center; gap: 4px; font: var(--t-caption); font-weight: 600; color: var(--ink-2); }
+  .fixed svg { width: 14px; height: 14px; }
+  .rs { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: var(--e3, 0 -8px 24px rgba(0,0,0,.12)); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
+  .rs .top { display: flex; align-items: center; gap: var(--s2); }
+  .rs .top .fare2 { margin-left: auto; font: var(--t-title, 600 22px/28px var(--font)); font-variant-numeric: tabular-nums; }
+  .px { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--surface-2); }
+  .px .nm { flex: 1; min-width: 0; } .px .nm b { display: block; font: var(--t-body-strong); } .px .nm span { font: var(--t-secondary); color: var(--ink-2); }
+  .px .call { width: 48px; height: 48px; border-radius: 24px; background: var(--ink); color: var(--surface); display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<main class="screen" id="s"></main>
+<script src="audit.js"></script>
+<script>
+  const st = new URLSearchParams(location.search).get('state') || 'offer'
+  const s = document.getElementById('s')
+  const ride = { ...ECO.RIDE, fare: 7000, tier: 'Eco City', pickup: 'Զվարթնոց օդանավակայան', pickupNote: 'Ժամանման սրահ · ելք 2', drop: 'Վազգեն Սարգսյանի 26/1', dropNote: 'Կենտրոն', km: 13.4, min: 24 }
+  const flight = (phone) => `<div class="flight">
+      <span class="f1"><i data-lucide="plane-landing"></i>SU 1860 · Մոսկվա</span><span class="f1 r">23:10</span>
+      <span class="f2">Օդանավակայան → Քաղաք · 1 ուղևոր · 2 ուղեբեռ</span><span class="f2 r">վայրէջք</span>
+      <span class="sign">Ցուցանակ՝ <b>O. KOVALEV</b> · Ուղևոր՝ <b>Олег Ковалёв</b>${phone ? '' : ' · հեռախոսը՝ ընդունելուց հետո'}</span></div>`
+  if (st === 'ride') {
+    s.innerHTML = `<div class="map" id="map" style="position:absolute;inset:0"></div>
+      <section class="rs" aria-label="Տրանսֆեր">
+        <div class="top"><span class="trfbadge"><i data-lucide="plane-landing"></i>Տրանսֆեր</span><span class="chip">Eco City</span><span class="fare2">${ECO.amd(ride.fare)}</span></div>
+        <span class="fixed" style="align-self:flex-end;margin-top:-8px"><i data-lucide="lock"></i>Ֆիքսված գին · չի փոխվում</span>
+        ${flight(true)}
+        <div class="px"><div class="nm"><b>Олег Ковалёв</b><span class="mono">+7 925 118-40-27</span></div><a class="call" aria-label="Զանգել ուղևորին"><i data-lucide="phone"></i></a></div>
+        <div class="stops">
+          <div class="stop"><span class="m a"></span><div><div class="t1">${ride.pickup}</div><div class="t2">${ride.pickupNote} · նստեցում <b>23:40</b></div></div></div>
+          <div class="stop"><span class="m b"></span><div><div class="t1">${ride.drop}</div><div class="t2">${ride.dropNote}</div></div></div>
+        </div>
+        <div class="slide" role="button" tabindex="0"><span class="knob"><i data-lucide="arrow-right"></i></span>Ժամանեցի</div>
+      </section>`
+    statusBar(s)
+    D.init([['offer', 'Transfer offer'], ['ride', 'Transfer ride (accepted)']])
+    icons()
+    if (D.rideMap) D.rideMap(); else if (D.offerMap) D.offerMap(false)
+  } else {
+    s.innerHTML = D.offer({ secs: 9, ride, context: { icon: 'calendar-clock', text: '<b>Տրանսֆեր</b> · Երկ, 23 նոյ. · նստեցում 23:40' } })
+    statusBar(s)
+    D.init([['offer', 'Transfer offer'], ['ride', 'Transfer ride (accepted)']])
+    // The fixed-price mark under the fare, and the flight block above the stops.
+    const tags = s.querySelector('.tags'); tags.insertAdjacentHTML('afterbegin', '<span class="trfbadge"><i data-lucide="plane-landing"></i>Տրանսֆեր</span><span class="fixed"><i data-lucide="lock"></i>Ֆիքսված</span>')
+    s.querySelector('.stops').insertAdjacentHTML('beforebegin', flight(false))
+    s.querySelector('.trip').remove()
+    icons()
+    D.offerMap(false)
+  }
+</script>
+</body>
+</html>

@@ -148,6 +148,44 @@
   .sos-rows .row { min-height: 56px; width: 100%; text-align: left; }
   .modal .btn-danger.sos112 { margin-top: var(--s4); }
   .sos-rows .ic.sos-d { color: var(--danger); }
+  /* ── Free call (in-app) — plan 2026-12-15 part 2, Task 7. «Free call» is the first button of the Contact sheet and the one
+     brand fill on it; it is drawn only when the other phone can be rung. The call screen is a full-screen task: no map, the
+     plate still says whose car it is, hang-up is the one loud control. ── */
+  .contact .cap { margin: var(--s3) 0 var(--s2); display: flex; gap: 6px; align-items: flex-start; }
+  .contact .cap svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+  .contact .more { margin-top: var(--s2); display: flex; flex-direction: column; }
+  .contact .more .row { width: 100%; text-align: left; min-height: 56px; }
+  .contact .more .divider { margin-left: 52px; }
+  .micask { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s3); padding: var(--s2) 0 var(--s4); }
+  .micask .big { width: 72px; height: 72px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); display: grid; place-items: center; }
+  .micask .big svg { width: 32px; height: 32px; }
+  .micask p { font: var(--t-body); color: var(--ink-2); max-width: 300px; }
+  .callscr { position: absolute; inset: 0; background: var(--ground); display: flex; flex-direction: column; align-items: center; padding: 104px var(--margin) 64px; }
+  .callscr .ord { font: var(--t-secondary); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .callscr .avatar.xl { width: 104px; height: 104px; margin-top: var(--s4); }
+  .callscr .avatar.xl svg { width: 48px; height: 48px; }
+  .callscr .nm { font: var(--t-large); color: var(--ink); margin-top: var(--s4); white-space: nowrap; }
+  .callscr .car { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s2); margin-top: var(--s2); font: var(--t-secondary); color: var(--ink-2); white-space: nowrap; }
+  .callscr .st { font: var(--t-body); color: var(--ink-2); margin-top: var(--s5, 24px); white-space: nowrap; }
+  .callscr .st.timer { font: var(--t-hero); color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.4px; }
+  .callscr .st.dots::after { content: '…'; }
+  .callscr .rec { display: inline-flex; align-items: center; gap: 6px; margin-top: var(--s2); font: var(--t-caption); color: var(--ink-2); white-space: nowrap; }
+  .callscr .rec svg { width: 14px; height: 14px; }
+  .callscr .ctl { margin-top: auto; display: flex; align-items: flex-start; justify-content: center; gap: var(--s4); width: 100%; }
+  .cbtn { width: 96px; display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+  /* the three sit in one 72 px band, so their labels share a baseline whatever the circle's size (aligned siblings) */
+  .cbtn .w { height: 72px; display: grid; place-items: center; }
+  .cbtn .o { width: 64px; height: 64px; border-radius: 50%; background: var(--surface); box-shadow: var(--e1); display: grid; place-items: center; color: var(--ink); }
+  .cbtn .o svg { width: 26px; height: 26px; stroke-width: 1.75; }
+  .cbtn.on .o { background: var(--ink); color: var(--surface); box-shadow: none; }
+  .cbtn.end .o { width: 72px; height: 72px; background: var(--danger); color: var(--on-brand); box-shadow: none; }
+  :root[data-theme="dark"] .cbtn.end .o { color: var(--ground); } /* dark's red is light: a dark glyph keeps 6:1 on it, white had under 3:1 */
+  .cbtn .l { font: var(--t-caption); color: var(--ink-2); text-align: center; white-space: nowrap; }
+  .callscr .out { margin-top: auto; width: 100%; }
+  .callscr .notice { width: 100%; text-align: left; }
+  .callscr .notice.bad { background: var(--danger-soft); }
+  .callscr .notice.bad svg { color: var(--danger); }
+  .callscr .notice.warnn { background: var(--warn-soft); }
   /* destination changed by the dispatcher: the old fare struck, the new one in ink */
   .requote { display: flex; align-items: baseline; gap: var(--s2); margin-top: var(--s1); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .requote s { font: var(--t-secondary); color: var(--ink-2); }
@@ -213,6 +251,19 @@
       <section class="sheet r modal" id="sheet" role="dialog" aria-label="${title}"><div class="grabber"></div>
       <div class="mhead"><h2 class="h-title">${title}</h2><button class="xbtn" aria-label="Փակել">${R.i('x')}</button></div>${body}</section>`,
     map: approachMap(.35) })
+
+  /* ── Free call (in-app) ── */
+  const ORD = '№ 251215-0042'
+  const contactRows = `<div class="more">
+      <button class="row"><span class="ic">${R.i('message-circle')}</span><span class="txt"><span class="t1">Գրել վարորդին</span></span></button>
+      <div class="divider"></div>
+      <button class="row"><span class="ic">${R.i('headset')}</span><span class="txt"><span class="t1">Զանգել գրասենյակ</span><span class="t2">Eco Taxi · 24/7</span></span></button></div>`
+  const recLine = `<div class="cap">${R.i('disc')}<span>Զանգը կարող է ձայնագրվել</span></div>`
+  const callScr = (inner) => `<section class="callscr" role="dialog" aria-label="Զանգ վարորդի հետ">
+      <div class="ord">Eco Taxi · պատվեր ${ORD}</div>${R.avatar().replace('class="avatar', 'class="avatar xl')}
+      <div class="nm">${DV.first}</div><div class="car">${R.plate(DV.plate, true)}<span>${DV.carHy || DV.car}</span></div>${inner}</section>`
+  const cbtn = (ic, l, c = '') => `<button class="cbtn ${c}" aria-label="${l}"${c === 'on' ? ' aria-pressed="true"' : c === '' ? ' aria-pressed="false"' : ''}><span class="w"><span class="o">${R.i(ic)}</span></span><span class="l">${l}</span></button>`
+  const callCtl = (mic = '', spk = '') => `<div class="ctl">${cbtn(mic === 'on' ? 'mic-off' : 'mic', mic === 'on' ? 'Անջատված է' : 'Խոսափող', mic)}${cbtn('phone-off', 'Ավարտել', 'end')}${cbtn('volume-2', spk === 'on' ? 'Միացված է' : 'Բարձրախոս', spk)}</div>`
 
   
   Rider.page({
@@ -402,6 +453,47 @@
           const m = R.map(s, { fit: rest, padTL: [56, 96], padBR: [56, s.querySelector('#sheet').offsetHeight + 56] })
           drawRoute(m, rest, { weight: 5 }); htmlMarker(m, DROP, '<div class="pin-b"></div>', [18, 18]); htmlMarker(m, k.ll, carTop(k.deg), [18, 34])
         } },
+
+      { id: 'contact', group: 'Free call', label: 'Contact sheet', note: 'Plan 2026-12-15 part 2: the Call key opens «Կապ վարորդի հետ». «Անվճար զանգ» is first and the one brand fill (design §5.1: first, as in Yandex Go); «Զանգել հեռախոսով» dials the fleet\'s call line; nobody sees a number. Writing and the office stay as quiet rows',
+        time: '9:44', ...modal('Կապ վարորդի հետ', `<div class="contact"><div class="btns">
+            <button class="btn btn-brand">${R.i('phone-call')}Անվճար զանգ</button>
+            <button class="btn btn-quiet">${R.i('phone')}Զանգել հեռախոսով</button></div>
+          <div class="cap">${R.i('wifi')}<span>Անվճար զանգը գնում է ինտերնետով՝ հավելվածի միջով</span></div>${contactRows}</div>`) },
+      { id: 'contact-phone', group: 'Free call', label: 'Contact · phone only', note: 'The driver\'s phone cannot be rung in the app (older build, notifications off, microphone not allowed) or the fleet switched free calls off: there is no «Անվճար զանգ» row at all, never a dead button. «Զանգել հեռախոսով» is then the one brand fill',
+        time: '9:44', ...modal('Կապ վարորդի հետ', `<div class="contact"><div class="btns">
+            <button class="btn btn-brand">${R.i('phone')}Զանգել հեռախոսով</button></div>${contactRows}</div>`) },
+      { id: 'mic-ask', group: 'Free call', label: 'Microphone · our ask', note: 'Shown before the system question, the first time «Անվճար զանգ» is pressed, and once when a ride first gets a driver. A locked iPhone cannot ask (spike 15 Dec), so the permission has to exist before the first incoming call. «Ոչ հիմա» keeps the phone button working',
+        time: '9:44', ...modal('Թույլատրե՞լ խոսափողը', `<div class="micask"><span class="big">${R.i('mic')}</span>
+            <p>Խոսափողը պետք է անվճար զանգի համար։ Վարորդն էլ կկարողանա զանգել ձեզ հավելվածով՝ առանց ձեր համարը տեսնելու։</p></div>
+          <div class="btns"><button class="btn btn-brand">Թույլատրել խոսափողը</button><button class="btn btn-quiet">Ոչ հիմա</button></div>`) },
+      { id: 'mic-off', group: 'Free call', label: 'Microphone · refused', note: 'The system permission was refused earlier, so the app cannot ask again: amber (a rule, not a failure), the way to Settings, and the phone call still one press away',
+        time: '9:44', ...modal('Կապ վարորդի հետ', `<div class="contact">
+          <div class="notice" role="status" style="margin:0 0 var(--s3);background:var(--warn-soft)">${R.i('mic-off')}<span><b>Խոսափողն անջատված է</b>Անվճար զանգի համար միացրեք այն կարգավորումներում</span></div>
+          <div class="btns"><button class="btn btn-brand">${R.i('phone')}Զանգել հեռախոսով</button>
+            <button class="btn btn-quiet">${R.i('settings')}Բացել կարգավորումները</button></div>${contactRows}</div>`) },
+      { id: 'mic-card', group: 'Free call', label: 'Assigned · microphone card', note: 'Once, when the ride first gets a driver and the microphone was never asked: a neutral card under the actions. Pressing it opens «Microphone · our ask». It is not shown again after an answer either way',
+        time: '9:41', html: () => approachSheet(RD.etaMin ? RD.etaMin + ' րոպե' : '4 րոպե', 'Մեքենան ճանապարհին է', RD.pickupAt || '9:45', { after: `<button class="notice" style="width:100%;text-align:left">${R.i('mic')}<span><b>Թույլատրեք խոսափողը</b>Որ վարորդը կարողանա անվճար զանգել ձեզ</span></button>` }),
+        map: approachMap(.2) },
+      { id: 'call-ringing', group: 'Free call', label: 'Call · ringing', note: 'Full-screen task, no map. Whose car it is stays readable (plate first). Rings up to 30 s. Mute and speaker work already; hang-up is the one loud control, 72 dp, 16 dp clear of its neighbours',
+        time: '9:44', html: () => callScr(`<div class="st dots" role="status">Զանգում ենք</div>${callCtl()}`) },
+      { id: 'call-connecting', group: 'Free call', label: 'Call · connecting', note: 'The driver answered; sound is being set up (target under 2 s). Same geometry as ringing and live, so nothing jumps',
+        time: '9:44', html: () => callScr(`<div class="st dots" role="status">Միանում է</div>${callCtl()}`) },
+      { id: 'call-live', group: 'Free call', label: 'Call · live', note: 'The timer is the one number (tabular). «Զանգը կարող է ձայնագրվել» is the owner\'s phase-1 wording, shown for the whole call. The system call screen shows the same call when the phone is locked',
+        time: '9:45', html: () => callScr(`<div class="st timer" role="timer" aria-label="Զանգի տևողությունը">0:42</div><div class="rec">${R.i('disc')}Զանգը կարող է ձայնագրվել</div>${callCtl()}`) },
+      { id: 'call-live-muted', group: 'Free call', label: 'Call · muted, speaker on', note: 'A pressed control inverts (ink ground) and its label becomes the state in a short word («Անջատված է», «Միացված է») — never colour alone; the full sentence is the accessibility label',
+        time: '9:45', html: () => callScr(`<div class="st timer" role="timer" aria-label="Զանգի տևողությունը">1:07</div><div class="rec">${R.i('disc')}Զանգը կարող է ձայնագրվել</div>${callCtl('on', 'on')}`) },
+      { id: 'call-noanswer', group: 'Free call', label: 'Call · no answer', note: 'After 30 s, a decline, or a phone that could not be reached: neutral words (an outcome, not a failure) and the way on — the phone call becomes the brand action',
+        time: '9:45', html: () => callScr(`<div class="st" role="status">Վարորդը չպատասխանեց</div>
+          <div class="out btns"><button class="btn btn-brand">${R.i('phone')}Զանգել հեռախոսով</button><button class="btn btn-quiet on-ground">Փակել</button></div>`) },
+      { id: 'call-busy', group: 'Free call', label: 'Call · driver on another call', note: 'One call per ride at a time (phone or app). Amber: a rule, not a failure',
+        time: '9:45', html: () => callScr(`<div class="notice warnn" role="status" style="margin-top:var(--s5,24px)">${R.i('phone-incoming')}<span><b>Վարորդը հիմա խոսում է</b>Փորձեք մի փոքր ուշ</span></div>
+          <div class="out btns"><button class="btn btn-brand">${R.i('phone-call')}Զանգել կրկին</button><button class="btn btn-quiet on-ground">Փակել</button></div>`) },
+      { id: 'call-failed', group: 'Free call', label: 'Call · failed', note: 'Recoverable error: what happened in plain words, «Փորձել կրկին», and the phone call as the way round a bad internet connection. Red only here',
+        time: '9:45', html: () => callScr(`<div class="notice bad" role="alert" style="margin-top:var(--s5,24px)">${R.i('wifi-off')}<span><b>Կապը չստացվեց</b>Ստուգեք ինտերնետը կամ զանգեք հեռախոսով</span></div>
+          <div class="out btns"><button class="btn btn-brand">${R.i('phone-call')}Փորձել կրկին</button><button class="btn btn-quiet on-ground">${R.i('phone')}Զանգել հեռախոսով</button></div>`) },
+      { id: 'call-ended', group: 'Free call', label: 'Call · ended', note: 'Shown for two seconds, then the ride screen returns by itself; «Փակել» does it at once',
+        time: '9:47', html: () => callScr(`<div class="st" role="status">Զանգն ավարտվեց · <b style="font:var(--t-body-strong);color:var(--ink);font-variant-numeric:tabular-nums">2:14</b></div>
+          <div class="out btns"><button class="btn btn-quiet on-ground">Փակել</button></div>`) },
 
       { id: 'preorder', group: 'From a pre-order', label: 'Activated booking', note: 'R41, drawn ahead: tomorrow\'s 08:30 booking (ECO.BOOKINGS.air) was activated by the sweep and assigned at 08:12. The ETA is the hero (the car is early); the brand tag keeps the promised pickup, which the real ride screen does not carry yet. Reached from the push or rider-home?active=preorder',
         time: ECO.BOOKINGS.air.assignedAt, html: () => approachSheet(ECO.BOOKINGS.air.etaMin + ' րոպե', 'Մեքենան ճանապարհին է', '08:18', { d: { ...SU, carHy: SU.car }, pre: preTag(ECO.BOOKINGS.air.time) }),

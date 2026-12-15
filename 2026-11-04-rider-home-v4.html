@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>Rider · home v4</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="rider.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/lucide@1.54.0/dist/umd/lucide.min.js"></script>
+<script src="mapgl.local.js"></script>
+<script src="kit.js"></script>
+<script src="routes.js"></script>
+<script src="rider.js"></script>
+<script src="2026-11-04-gallery.js"></script>
+<style>
+  /* Owner 4 Nov, twice: «very cheap», then «still cheap — you can do better». v3 moved the pieces; v4 changes the
+     treatment. Cheap was: grey boxes on everything, small type, small cars, every block the same weight. v4: type is
+     the hero; one raised white field; places as light chips; the fleet as four big tinted tiles where the car (the
+     fleet's own renders) is the picture and breaks out of its tile; glass over the map; one deep-green offer. */
+  :root { --tint-city: #E7F2DC; --tint-comfort: #E6ECF3; --tint-kids: #FBEADF; --tint-van: #ECE8F6; --glass: rgb(255 255 255 / .78); }
+  :root[data-theme="dark"] { --tint-city: #1B2614; --tint-comfort: #19202A; --tint-kids: #2A1E17; --tint-van: #211D2B; --glass: rgb(22 22 24 / .72); }
+  #map { position: absolute; inset: 0; }
+  .glassbtn { position: absolute; z-index: 20; width: 48px; height: 48px; border-radius: 50%; background: var(--glass); backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 1px 0 rgb(255 255 255 / .4) inset, var(--e2); display: grid; place-items: center; }
+  .glassbtn svg { width: 22px; height: 22px; color: var(--ink); }
+  .me-ava { position: absolute; z-index: 20; top: 58px; right: 16px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--brand-vivid), var(--brand)); color: var(--on-brand); font: 600 17px/1 var(--font); box-shadow: 0 0 0 3px var(--glass), var(--e2); }
+  .avail { position: absolute; z-index: 20; left: 16px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 12px; border-radius: var(--r-pill);
+    background: var(--glass); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); box-shadow: var(--e2); white-space: nowrap; }
+  .avail .live { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--brand-vivid); }
+  .avail .live::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--brand-vivid); animation: lv 1.8s ease-out infinite; }
+  @keyframes lv { from { transform: scale(.5); opacity: .9 } to { transform: scale(1.6); opacity: 0 } }
+  .avail b { font: 700 16px/1 var(--font); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .avail span { font: var(--t-secondary); color: var(--ink-2); }
+  .sheet4 { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--surface); border-radius: 28px 28px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / .12);
+    padding: 22px var(--margin) 34px; display: flex; flex-direction: column; gap: 18px; max-height: 60%; overflow: hidden; }
+  .h { font: 700 28px/34px var(--font); letter-spacing: -.6px; color: var(--ink); text-wrap: balance; }
+  .h em { font-style: normal; color: var(--brand-ink); }
+  .field { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 8px 0 18px; border-radius: 18px; background: var(--surface);
+    box-shadow: 0 0 0 1px var(--hairline), 0 10px 30px -10px rgb(0 0 0 / .22), 0 2px 6px rgb(0 0 0 / .06); margin-top: -4px; }
+  .field > svg { width: 22px; height: 22px; color: var(--brand-ink); flex: none; }
+  .field .ph { flex: 1; font: 500 17px/22px var(--font); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .field .now { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); font: 600 14px/1 var(--font); color: var(--ink); }
+  .field .now svg { width: 16px; height: 16px; }
+  .places4 { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0 calc(-1 * var(--margin)); padding: 0 var(--margin); overflow: hidden; }
+  .chip4 { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 6px; border-radius: var(--r-pill); background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line); font: 600 14px/1 var(--font); color: var(--ink); white-space: nowrap; }
+  .chip4 .d { width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; }
+  .chip4 .d svg { width: 15px; height: 15px; }
+  .chip4 small { font: 500 13px/1 var(--font); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .svc { position: relative; height: 124px; border-radius: 22px; padding: 14px 14px 0; overflow: visible; display: flex; flex-direction: column; gap: 6px; }
+  /* The words keep the tile's top-left; the car takes the bottom-right and never sits on them. */
+  .svc b { font: 700 17px/22px var(--font); color: var(--ink); letter-spacing: -.2px; }
+  .svc .meta { display: flex; align-items: center; gap: 6px; position: relative; z-index: 1; font: 500 13px/18px var(--font); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .svc .eta { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); font: 600 12px/22px var(--font); color: var(--ink); box-shadow: var(--e1); }
+  .svc .carart { position: absolute; right: -12px; bottom: -6px; filter: drop-shadow(0 10px 12px rgb(0 0 0 / .18)); }
+  .svc.city { background: var(--tint-city); } .svc.comfort { background: var(--tint-comfort); } .svc.kids { background: var(--tint-kids); } .svc.van { background: var(--tint-van); }
+  .svc.city b::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--brand-vivid); vertical-align: middle; }
+  .offer4 { position: relative; height: 128px; border-radius: 24px; overflow: hidden; padding: 18px; color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 6px;
+    background: radial-gradient(90% 120% at 85% 110%, color-mix(in srgb, var(--brand-vivid) 75%, transparent) 0%, transparent 60%), linear-gradient(135deg, #0F2A07, color-mix(in srgb, var(--brand) 85%, #000)); }
+  .offer4 small { font: 600 11px/14px var(--font); letter-spacing: 1px; text-transform: uppercase; opacity: .72; }
+  .offer4 b { font: 700 20px/25px var(--font); letter-spacing: -.3px; max-width: 200px; text-wrap: balance; }
+  .offer4 .carart { position: absolute; right: -24px; bottom: -6px; filter: drop-shadow(0 14px 18px rgb(0 0 0 / .45)); }
+  .offer4 .cta { position: absolute; left: 18px; bottom: 14px; font: 600 13px/1 var(--font); opacity: .9; display: inline-flex; gap: 4px; align-items: center; }
+  .offer4 .cta svg { width: 14px; height: 14px; }
+  .liv { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 12px; border-radius: 22px; color: #fff;
+    background: radial-gradient(120% 140% at 0% 0%, var(--brand-vivid), var(--brand) 60%); box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--brand) 70%, transparent); }
+  .liv .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .liv b { font: 700 18px/22px var(--font); }
+  .liv span { display: flex; align-items: center; gap: 8px; font: var(--t-secondary); opacity: .92; }
+  .liv > svg { width: 20px; height: 20px; }
+  .mk-me { position: relative; width: 18px; height: 18px; }
+  .mk-me .halo { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; border-radius: 50%; background: color-mix(in srgb, var(--brand) 18%, transparent); animation: breathe 2.4s ease-in-out infinite; }
+  .mk-me .dot { position: absolute; inset: 0; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgb(0 0 0 / .3); }
+  @keyframes breathe { 0%, 100% { transform: scale(.8); opacity: .95 } 50% { transform: scale(1); opacity: .5 } }
+  .rise > * { animation: rise .42s cubic-bezier(.2, 0, 0, 1) both; }
+  .rise > *:nth-child(2) { animation-delay: .05s } .rise > *:nth-child(3) { animation-delay: .1s } .rise > *:nth-child(4) { animation-delay: .15s } .rise > *:nth-child(5) { animation-delay: .2s } .rise > *:nth-child(6) { animation-delay: .25s }
+  .grid4 > * { animation: pop .44s cubic-bezier(.2, 1.2, .4, 1) both; } .grid4 > :nth-child(2) { animation-delay: .2s } .grid4 > :nth-child(3) { animation-delay: .25s } .grid4 > :nth-child(4) { animation-delay: .3s } .grid4 > :nth-child(1) { animation-delay: .15s }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+  @keyframes pop { from { opacity: 0; transform: scale(.94) } to { opacity: 1; transform: none } }
+  @media (prefers-reduced-motion: reduce) { .rise > *, .grid4 > *, .mk-me .halo, .avail .live::after { animation: none } }
+</style>
+</head>
+<body>
+<script>
+(() => {
+  const i = R.i
+  const me = [40.1846, 44.5148]
+  const chrome = (live) => `<div id="map"></div><button class="glassbtn" style="top:58px;left:16px" aria-label="Մենյու">${i('menu')}</button>
+    <button class="me-ava" aria-label="Հաշիվ">Ա</button>
+    ${live ? '' : `<div class="avail" id="avail" role="status"><i class="live" aria-hidden="true"></i><b>2 ր</b><span>6 մեքենա մոտակայքում</span></div>`}
+    <button class="glassbtn" id="recentre" style="right:16px" aria-label="Իմ դիրքը">${i('locate-fixed')}</button>`
+  const field = () => `<div class="field">${i('search')}<span class="ph">Մուտքագրեք հասցեն</span><span class="now">${i('clock')}Հիմա${i('chevron-down')}</span></div>`
+  const chip = (ic, t, m) => `<span class="chip4"><span class="d">${i(ic)}</span>${t}${m ? ` <small>${m}</small>` : ''}</span>`
+  const chips = (saved) => `<div class="places4">${saved
+    ? chip('house', 'Տուն', '12 ր') + chip('briefcase', 'Աշխատանք', '20 ր') + chip('history', 'Հանրապետության հր.', '17 ր')
+    : chip('house', 'Տուն ավելացնել') + chip('briefcase', 'Աշխատանք ավելացնել')}</div>`
+  const svc = (cls, kind, name, eta, from) => `<div class="svc ${cls}"><b>${name}</b><span class="meta"><span class="eta">${eta} ր</span>${from}-ից</span>${R.car(kind, 116, 58, '')}</div>`
+  const grid = () => `<div class="grid4">${svc('city', 'city', 'City', 2, '900 ֏')}${svc('comfort', 'business', 'Comfort', 4, '1 300 ֏')}${svc('kids', 'kids', 'Kids', 6, '1 500 ֏')}${svc('van', 'van', 'Van', 9, '2 000 ֏')}</div>`
+  const offer = () => `<div class="offer4"><small>Eco Taxi · նոր</small><b>Հրավիրեք ընկերոջը՝ 700 ֏ ձեզ և նրան</b><span class="cta">Հրավիրել${i('arrow-right')}</span>${R.car('city', 170, 85, '')}</div>`
+  const draw = (s) => {
+    const sheetH = s.querySelector('#sheet').offsetHeight
+    s.querySelector('#recentre').style.bottom = (sheetH + 14) + 'px'
+    const av = s.querySelector('#avail'); if (av) av.style.bottom = (sheetH + 16) + 'px'
+    const map = makeMap(s.querySelector('#map'), { sheetH, badge: { top: '120px', left: '16px' }, fit: [[me[0] - .0028, me[1] - .004], [me[0] + .0028, me[1] + .004]], padTL: [0, 110], padBR: [0, sheetH + 70] })
+    htmlMarker(map, me, '<div class="mk-me"><div class="halo"></div><div class="dot"></div></div>', [18, 18])
+    ;[[[.0021, -.0026], 62], [[-.0012, .0031], 222], [[.0024, .0024], 132], [[-.0015, -.0029], 318], [[.0008, .0034], 90], [[.0012, -.0008], 10]]
+      .forEach(([o, d]) => htmlMarker(map, [me[0] + o[0], me[1] + o[1]], carTop(d), [18, 34]))
+  }
+  G.page({
+    title: 'Rider · home v4',
+    sub: 'Owner 4 Nov: «still cheap — you can do better». v4 changes the treatment, not only the layout: type as the hero, one raised field, light chips, the fleet as four big tinted tiles where the car breaks out of the tile, glass over the map, one deep-green offer',
+    themes: ['light', 'dark'],
+    spec: `<h3>What made v3 cheap, and what v4 does instead</h3><ul>
+      <li><b>Grey boxes on everything</b> → one raised white field is the only box with weight; places are outlined chips; the fleet tiles carry colour.</li>
+      <li><b>Small type</b> → a 28 px headline that speaks to the rider («Ո՞ւր ենք գնում, Աննա»); 17 px tile names.</li>
+      <li><b>Small cars</b> → the fleet's own renders at 128 px, breaking out of the tile's corner with a soft shadow; 170 px on the offer.</li>
+      <li><b>Every block the same weight</b> → headline, field, chips, tiles, offer — each a different weight and material (type / raised / outline / tint / deep gradient).</li>
+      <li><b>Logo on the map</b> → glass controls and a glass availability pill on the map; the account is the rider's initial.</li>
+      <li><b>Motion</b>: the blocks rise in 50 ms apart; the tiles pop (0.94 → 1) after them; cars glide; «me» breathes; the pill's dot pulses. Reduce Motion: still.</li>
+      <li>Tile tints are surfaces only (never text or buttons); the brand green stays the one accent. Tile names drop the shared «Eco» only here, where the row is the fleet's own heading; the booking card keeps the names verbatim.</li></ul>`,
+    states: [
+      { id: 'home', group: 'Home', label: 'Regular rider', time: '9:41', note: 'The first frame: who it is for, where to, your places, the fleet with how soon each comes and its lowest price, then the offer below the fold',
+        html: () => `${chrome()}<section class="sheet4" id="sheet"><div class="rise" style="display:flex;flex-direction:column;gap:18px">
+          <div class="h">Ո՞ւր ենք գնում, <em>Աննա</em></div>${field()}${chips(true)}${grid()}${offer()}</div></section>`, map: draw },
+      { id: 'home-new', group: 'Home', label: 'First-time rider', time: '9:41', note: 'No name yet, no places: the chips invite; the rest is the same',
+        html: () => `${chrome()}<section class="sheet4" id="sheet"><div class="rise" style="display:flex;flex-direction:column;gap:18px">
+          <div class="h">Ո՞ւր ենք գնում</div>${field()}${chips(false)}${grid()}${offer()}</div></section>`, map: draw },
+      { id: 'home-live', group: 'Home', label: 'Ride in progress', time: '9:43', note: 'The ride leads, as a living card on the brand gradient; the field stays for a second order',
+        html: () => `${chrome(true)}<section class="sheet4" id="sheet"><div class="rise" style="display:flex;flex-direction:column;gap:18px">
+          <div class="liv">${R.car('city', 84, 42, '')}<span class="tx"><b>Մեքենան՝ 4 րոպեից</b><span>${R.plate('01 ET 001')}Արամ Պ.</span></span>${i('chevron-right')}</div>
+          ${field()}${chips(true)}${grid()}</div></section>`, map: draw },
+    ],
+  })
+})()
+</script>
+</body>
+</html>

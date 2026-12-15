@@ -104,6 +104,32 @@
   .forced-h .t2 { font: var(--t-secondary); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .answer { display: flex; align-items: center; justify-content: center; gap: var(--s2); margin: var(--s5) 0 var(--s3); font: var(--t-secondary-strong); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
+  /* ── Free call (in-app), plan 2026-12-15 part 2 ── */
+  .nocalls { display: flex; gap: var(--s2); align-items: flex-start; padding: var(--s3); border-radius: var(--r-card); background: var(--warn-soft); font: var(--t-secondary); color: var(--ink); margin: 0 0 var(--s2); }
+  .nocalls svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+  .nocalls b { display: block; font: var(--t-body-strong); }
+  .callscr { position: absolute; inset: 0; z-index: 45; background: var(--ground); display: flex; flex-direction: column; align-items: center; padding: 104px var(--margin) 64px; }
+  .callscr .ord { font: var(--t-secondary); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .callscr .cav { width: 104px; height: 104px; margin-top: var(--s4); border-radius: 50%; background: var(--surface); box-shadow: var(--e1); display: grid; place-items: center; font: var(--t-large); color: var(--ink); }
+  .callscr .nm { font: var(--t-large); color: var(--ink); margin-top: var(--s4); white-space: nowrap; }
+  .callscr .where { display: flex; align-items: center; gap: 6px; margin-top: var(--s2); font: var(--t-body); color: var(--ink-2); white-space: nowrap; }
+  .callscr .where svg { width: 18px; height: 18px; }
+  .callscr .st { font: var(--t-body); color: var(--ink-2); margin-top: var(--s5); white-space: nowrap; }
+  .callscr .st.timer { font: var(--t-hero); color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.4px; }
+  .callscr .st.dots::after { content: '…'; }
+  .callscr .rec { display: inline-flex; align-items: center; gap: 6px; margin-top: var(--s2); font: var(--t-caption); color: var(--ink-2); white-space: nowrap; }
+  .callscr .rec svg { width: 14px; height: 14px; }
+  .callscr .ctl { margin-top: auto; display: flex; align-items: flex-start; justify-content: center; gap: var(--s4); width: 100%; }
+  .callscr .out { margin-top: auto; width: 100%; }
+  .cbtn { width: 100px; display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+  .cbtn .w { height: var(--h-drive); display: grid; place-items: center; }
+  .cbtn .o { width: 64px; height: 64px; border-radius: 50%; background: var(--surface); box-shadow: var(--e1); display: grid; place-items: center; color: var(--ink); }
+  .cbtn .o svg { width: 26px; height: 26px; stroke-width: 1.75; }
+  .cbtn.on .o { background: var(--ink); color: var(--surface); box-shadow: none; }
+  .cbtn.end .o { width: var(--h-drive); height: var(--h-drive); background: var(--danger); color: var(--on-brand); box-shadow: none; }
+  .cbtn.end .o svg { width: 30px; height: 30px; }
+  :root[data-theme="dark"] .cbtn.end .o { color: var(--ground); }
+  .cbtn .l { font: var(--t-secondary); color: var(--ink-2); text-align: center; white-space: nowrap; }
   /* Sheets over the ride (call, cancel) */
   .stitle { font: var(--t-title); color: var(--ink); white-space: nowrap; margin: var(--s1) 0 var(--s4); }
   .callrow { display: flex; align-items: center; gap: var(--s3); height: 72px; width: 100%; text-align: left; }
@@ -456,7 +482,7 @@
   </section>
 
   <!-- ── call ── -->
-  <div class="scrim" data-s="call cancel cancel-reason chat sos"></div>
+  <div class="scrim" data-s="call call-phone call-nocalls cancel cancel-reason chat sos"></div>
   <!-- ── SOS (D39, drawn ahead; reached from «Ավելին»): alert the dispatcher with the live position, or call 112 ── -->
   <section class="sheet top sos" data-s="sos" data-sheet="modal" role="alertdialog" aria-label="Անվտանգություն">
     <div class="grabber"></div>
@@ -466,12 +492,55 @@
     <button class="call112"><i data-lucide="phone"></i>Զանգել 112</button>
     <button class="btn-text" style="margin-top:var(--s2)">Փակել</button>
   </section>
+  <!-- Free call (plan 2026-12-15 part 2): the passenger's row is the in-app call and the one brand fill; «Զանգել հեռախոսով» dials the
+       fleet's call line. No number is shown anywhere: the driver never learns it (owner). -->
   <section class="sheet top" data-s="call" data-sheet="modal" role="dialog" aria-label="Զանգել">
     <div class="grabber"></div>
     <div class="stitle">Զանգել</div>
-    <button class="callrow"><span class="av">Ա</span><span class="txt"><span class="t1">Աննա · ուղևոր</span><span class="t2">091 23-45-67</span></span><span class="ph"><i data-lucide="phone"></i></span></button>
+    <button class="callrow"><span class="av">Ա</span><span class="txt"><span class="t1">Աննա · ուղևոր</span><span class="t2">Անվճար զանգ հավելվածով</span></span><span class="ph"><i data-lucide="phone-call"></i></span></button>
+    <button class="callrow"><span class="av"><i data-lucide="phone"></i></span><span class="txt"><span class="t1">Զանգել հեռախոսով</span><span class="t2">Eco Taxi-ի համարով · ուղևորին</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
     <button class="callrow"><span class="av"><i data-lucide="headset"></i></span><span class="txt"><span class="t1">Դիսպետչեր</span><span class="t2">Eco Taxi · 24/7</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
     <button class="btn btn-quiet" style="margin-top:var(--s4)">Փակել</button>
+  </section>
+  <!-- The rider's phone cannot be rung in the app (old build, notifications or microphone off), or free calls are switched off: no free-call row at all. -->
+  <section class="sheet top" data-s="call-phone" data-sheet="modal" role="dialog" aria-label="Զանգել">
+    <div class="grabber"></div>
+    <div class="stitle">Զանգել</div>
+    <button class="callrow"><span class="av">Ա</span><span class="txt"><span class="t1">Աննա · ուղևոր</span><span class="t2">Հեռախոսով · Eco Taxi-ի համարով</span></span><span class="ph"><i data-lucide="phone"></i></span></button>
+    <button class="callrow"><span class="av"><i data-lucide="headset"></i></span><span class="txt"><span class="t1">Դիսպետչեր</span><span class="t2">Eco Taxi · 24/7</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
+    <button class="btn btn-quiet" style="margin-top:var(--s4)">Փակել</button>
+  </section>
+  <!-- «Don't call me» (extras.noCalls, design §5.1): the wish is shown, both buttons stay — the rider may still have to be found at the pickup. -->
+  <section class="sheet top" data-s="call-nocalls" data-sheet="modal" role="dialog" aria-label="Զանգել">
+    <div class="grabber"></div>
+    <div class="stitle">Զանգել</div>
+    <div class="nocalls" role="status"><i data-lucide="phone-off"></i><span><b>Ուղևորը խնդրել է չզանգել</b>Զանգեք միայն անհրաժեշտության դեպքում</span></div>
+    <button class="callrow"><span class="av">Ա</span><span class="txt"><span class="t1">Աննա · ուղևոր</span><span class="t2">Անվճար զանգ հավելվածով</span></span><span class="ph"><i data-lucide="phone-call"></i></span></button>
+    <button class="callrow"><span class="av"><i data-lucide="phone"></i></span><span class="txt"><span class="t1">Զանգել հեռախոսով</span><span class="t2">Eco Taxi-ի համարով · ուղևորին</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
+    <button class="callrow"><span class="av"><i data-lucide="headset"></i></span><span class="txt"><span class="t1">Դիսպետչեր</span><span class="t2">Eco Taxi · 24/7</span></span><span class="ph q"><i data-lucide="phone"></i></span></button>
+    <button class="btn btn-quiet" style="margin-top:var(--s4)">Փակել</button>
+  </section>
+
+  <!-- ── In-app call screen: a full-screen task over the ride. Hang-up is the one 76 dp control; mute and speaker are 64. The pickup
+       line stays because that is what the call is usually about. ── -->
+  <section class="callscr" data-s="incall-ringing incall-live incall-noanswer" role="dialog" aria-label="Զանգ ուղևորի հետ">
+    <div class="ord">Eco Taxi · պատվեր № 251215-0042</div>
+    <span class="cav">Ա</span>
+    <div class="nm">Աննա · ուղևոր</div>
+    <div class="where"><i data-lucide="map-pin"></i>Մաշտոցի պող. 37</div>
+    <div class="st dots" data-s="incall-ringing" role="status">Զանգում ենք</div>
+    <div class="st timer" data-s="incall-live" role="timer" aria-label="Զանգի տևողությունը">0:42</div>
+    <div class="rec" data-s="incall-live"><i data-lucide="disc"></i>Զանգը կարող է ձայնագրվել</div>
+    <div class="st" data-s="incall-noanswer" role="status">Ուղևորը չպատասխանեց</div>
+    <div class="ctl" data-s="incall-ringing incall-live">
+      <button class="cbtn" aria-pressed="false" aria-label="Խոսափող"><span class="w"><span class="o"><i data-lucide="mic"></i></span></span><span class="l">Խոսափող</span></button>
+      <button class="cbtn end" aria-label="Ավարտել"><span class="w"><span class="o"><i data-lucide="phone-off"></i></span></span><span class="l">Ավարտել</span></button>
+      <button class="cbtn on" aria-pressed="true" aria-label="Բարձրախոսը միացված է"><span class="w"><span class="o"><i data-lucide="volume-2"></i></span></span><span class="l">Միացված է</span></button>
+    </div>
+    <div class="out" data-s="incall-noanswer">
+      <button class="btn btn-brand"><i data-lucide="phone"></i>Զանգել հեռախոսով</button>
+      <button class="btn btn-line" style="margin-top:var(--s2)">Փակել</button>
+    </div>
   </section>
 
   <!-- ── MoreSheet: cancel or give back (D19, components/ride/sheets.tsx). UX audit: two outcomes first, reasons only after «Չեղարկել» ── -->
@@ -522,12 +591,12 @@
 <script>
   const st0 = new URLSearchParams(location.search).get('state') || 'assigned'
   /* The clock follows ECO.RIDE: assigned 9:41, at the pickup 9:45, riding 9:47, dropped 9:51. */
-  statusBar(document.getElementById('s'), { enroute: '9:43', arrived: '9:45', noshow: '9:50', noshowsent: '9:51', offline: '9:45', call: '9:45', cancel: '9:45', 'cancel-reason': '9:45', inprogress: '9:47', done: '9:51', 'done-nfc': '9:51', 'done-card': '9:51', 'done-nfc-failed': '9:52', 'done-declined': '9:51', 'done-timeout': '9:52', paychanged: '9:48', chat: '9:43', 'company-inprogress': '9:47', 'company-done': '9:51', changed: '9:43', destchanged: '9:48', sos: '9:48' }[st0] || '9:41')
+  statusBar(document.getElementById('s'), { enroute: '9:43', arrived: '9:45', noshow: '9:50', noshowsent: '9:51', offline: '9:45', call: '9:45', 'call-phone': '9:45', 'call-nocalls': '9:45', 'incall-ringing': '9:45', 'incall-live': '9:46', 'incall-noanswer': '9:46', cancel: '9:45', 'cancel-reason': '9:45', inprogress: '9:47', done: '9:51', 'done-nfc': '9:51', 'done-card': '9:51', 'done-nfc-failed': '9:52', 'done-declined': '9:51', 'done-timeout': '9:52', paychanged: '9:48', chat: '9:43', 'company-inprogress': '9:47', 'company-done': '9:51', changed: '9:43', destchanged: '9:48', sos: '9:48' }[st0] || '9:41')
   const st = D.init([
     ['assigned', 'Assigned · On my way'], ['enroute', 'En route · Arrived (guidance)'], ['arrived', 'Arrived · wait, slide Start'],
     ['noshow', 'No-show available (5:00+)'], ['noshowsent', 'No-show raised'], ['inprogress', 'In progress · slide Complete'],
     ['done', 'Complete · collect cash · fleet: «Վերցնում եմ NFC-ով» switch'], ['done-nfc', 'Complete · NFC (switched from cash) · take it in the ACBA app, wait, driver confirms (1 122 ֏) · «Վերցնում եմ կանխիկ»'], ['paychanged', 'Rider switched to card (in ride)'], ['done-card', 'Complete · paid by card'], ['done-nfc-failed', 'Complete · NFC marked «Չստացվեց» → retry 1 122 ֏ or «Վերցնում եմ կանխիկ» 1 100 ֏'], ['done-declined', 'Complete · card declined → rider retries (1:00 clock), cash at once optional'], ['done-timeout', 'Complete · clock ran out → ride is cash, collect 1 100 ֏'], ['forced', 'Forced acknowledgement'], ['offline', 'Offline · actions will sync'],
-    ['call', 'Call sheet'], ['cancel', 'Cancel or give back'], ['cancel-reason', 'Cancel · reason (after Cancel)'], ['chat', 'Chat · quick replies (ahead)'],
+    ['call', 'Call sheet · free call first'], ['call-phone', 'Call sheet · phone only'], ['call-nocalls', 'Call sheet · rider asked not to be called'], ['incall-ringing', 'In-app call · ringing'], ['incall-live', 'In-app call · live'], ['incall-noanswer', 'In-app call · no answer'], ['cancel', 'Cancel or give back'], ['cancel-reason', 'Cancel · reason (after Cancel)'], ['chat', 'Chat · quick replies (ahead)'],
     ['company-inprogress', 'Company ride · in progress'], ['company-done', 'Company ride · complete, collect nothing'],
     ['changed', 'Order cancelled (mid-approach)'],
     ['destchanged', 'Destination changed by dispatcher (re-priced)'], ['sos', 'SOS · alert dispatcher / 112 (ahead)'],
@@ -538,10 +607,11 @@
   const A = ROUTES.driverToPickup.pts, B = ROUTES.pickupToDrop.pts
   const bear = (p, q) => Math.atan2((q[1] - p[1]) * Math.cos(p[0] * Math.PI / 180), q[0] - p[0]) * 180 / Math.PI
   const car = (pts, i) => `<div class="me">${carTop(bear(pts[i], pts[Math.min(i + 2, pts.length - 1)]), 'var(--brand)', 'rgb(255 255 255 / .75)')}</div>`
-  const base = ['call', 'cancel', 'cancel-reason'].includes(st) ? 'arrived' : st === 'chat' ? 'enroute' : { 'company-inprogress': 'inprogress', 'company-done': 'done', 'done-nfc': 'done', 'done-card': 'done', 'done-nfc-failed': 'done', 'done-declined': 'done', 'done-timeout': 'done', paychanged: 'inprogress', sos: 'inprogress' }[st] || st
+  const CALLS = ['call', 'call-phone', 'call-nocalls'], INCALL = ['incall-ringing', 'incall-live', 'incall-noanswer']
+  const base = [...CALLS, ...INCALL, 'cancel', 'cancel-reason'].includes(st) ? 'arrived' : st === 'chat' ? 'enroute' : { 'company-inprogress': 'inprogress', 'company-done': 'done', 'done-nfc': 'done', 'done-card': 'done', 'done-nfc-failed': 'done', 'done-declined': 'done', 'done-timeout': 'done', paychanged: 'inprogress', sos: 'inprogress' }[st] || st
   const main = document.querySelector('.sheet[data-sheet]:not([hidden]):not(.top)') || (st === 'sos' ? document.querySelector('.sheet[data-s~="inprogress"]') : document.querySelector('.sheet[data-s~="arrived"]'))
   if (st === 'sos') main.hidden = false
-  if (['call', 'cancel', 'cancel-reason', 'chat', 'sos'].includes(st)) { main.hidden = false; for (const el of [main, document.getElementById('fab'), document.getElementById('map'), ...document.querySelectorAll('.guide:not([hidden])')]) { el.dataset.overlay = ''; el.setAttribute('aria-hidden', 'true') } }
+  if ([...CALLS, ...INCALL, 'cancel', 'cancel-reason', 'chat', 'sos'].includes(st)) { main.hidden = false; for (const el of [main, document.getElementById('fab'), document.getElementById('map'), ...document.querySelectorAll('.guide:not([hidden])')]) { el.dataset.overlay = ''; el.setAttribute('aria-hidden', 'true') } }
   const sheetH = main.offsetHeight
   document.getElementById('fab').style.bottom = (sheetH + 12) + 'px'
   const topPad = { enroute: 200, inprogress: 200, destchanged: 200, offline: 140 }[base] || 110

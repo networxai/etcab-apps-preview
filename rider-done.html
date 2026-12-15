@@ -131,6 +131,38 @@
   .bd .l.promo span:first-child { display: inline-flex; align-items: center; gap: 6px; }
   .bd .l.promo svg { width: 16px; height: 16px; }
   .bd .l.promo span { color: var(--brand-ink, var(--brand)); }
+
+  /* ── v3 (team v3 #6, 10 Nov: «more organized, friendly and more informative»). The trip's own map on top — the road it
+     drove, Ա and Բ — and one sheet over it, in the order a rider's eyes go: arrived and when, who drove (face, ★, plate,
+     car), the stars, then what it cost and how it was paid, then the receipt and «a problem». The sheet scrolls, so the
+     compliments under the stars are never cut, and Send stays pinned. ── */
+  .v3 { position: relative; height: 100%; }
+  .v3 .map { position: absolute; inset: 0 0 auto 0; height: 46%; }
+  .v3 .vsheet { position: absolute; left: 0; right: 0; bottom: 0; top: 40%; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--e3); }
+  .v3 .vscroll { flex: 1; min-height: 0; overflow: auto; padding: var(--s2) var(--margin) var(--s3); display: flex; flex-direction: column; gap: var(--s4); }
+  .v3 .arr { display: flex; flex-direction: column; gap: 2px; }
+  .v3 .arr .h { font: var(--t-title); color: var(--ink); }
+  .v3 .arr .s { font: var(--t-secondary); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .v3 .dcard { display: flex; align-items: center; gap: var(--s3); padding: var(--s3); border-radius: var(--r-card); background: var(--surface-2); }
+  .v3 .dcard .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .v3 .dcard .n1 { font: var(--t-headline); color: var(--ink); white-space: nowrap; }
+  .v3 .dcard .n1 svg { width: 14px; height: 14px; fill: currentColor; vertical-align: -1px; }
+  .v3 .dcard .n2 { font: var(--t-secondary); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v3 .rate { display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
+  .v3 .rate .ask { margin: 0; }
+  .v3 .money { border-radius: var(--r-card); background: var(--surface-2); padding: var(--s3) var(--s4); display: flex; flex-direction: column; }
+  .v3 .money .top { display: flex; align-items: center; justify-content: space-between; }
+  .v3 .money .n { font: var(--t-hero); color: var(--ink); letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
+  .v3 .money .paid { background: var(--surface); }
+  .v3 .money .facts { display: flex; gap: var(--s4); margin-top: var(--s1); font: var(--t-secondary); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .v3 .money .bdrow { margin-top: var(--s1); border-top: 1px solid var(--hairline); }
+  .v3 .rows { display: flex; flex-direction: column; }
+  .v3 .rows button { display: flex; align-items: center; gap: var(--s3); min-height: 52px; font: var(--t-body); color: var(--ink); border-bottom: 1px solid var(--hairline); }
+  .v3 .rows button:last-child { border-bottom: 0; }
+  .v3 .rows button svg { width: 20px; height: 20px; color: var(--ink-2); }
+  .v3 .rows button .ch { margin-left: auto; color: var(--ink-3); }
+  .v3 .vfoot { flex: none; padding: var(--s3) var(--margin) 34px; display: flex; flex-direction: column; gap: var(--s2); border-top: 1px solid var(--hairline); background: var(--surface); }
+  .v3 .xfab { position: absolute; top: 62px; right: 16px; z-index: 3; }
 </style>
 </head>
 <body>
@@ -192,6 +224,26 @@
     title: 'Rider · Trip complete',
     sub: 'The fare is the hero, broken down from the real Eco City tariff. Stars, then compliments or a reason. Close is always there',
     states: [
+      { id: 'v3', label: 'v3 · Arrived (team v3 #6)', time: '9:51', note: 'Team v3 #6 (10 Nov): the old screen opened on a grey tile with two dots, said the price and Cash twice and cut the compliments off. Now: the trip\'s own map on top (the road it drove, Ա and Բ); «Հասաք» and the minute, from → to, distance and time; the driver as the rider met them — face, ★, plate frame and car; the stars; then the price with how it was paid and its details folded; then the receipt and «a problem with the ride». The sheet scrolls and Send stays pinned, so nothing is cut.',
+        html: () => `<div class="v3"><div class="map" id="map" aria-label="Ուղևորության քարտեզ"></div>
+          <button class="fab xfab" aria-label="Փակել">${R.i('x')}</button>
+          <section class="vsheet" id="sheet"><div class="grabber"></div><div class="vscroll">
+            <div class="arr"><span class="h">Հասաք · ${RD.dropAt}</span><span class="s">${RD.pickup} → ${RD.drop}</span></div>
+            <div class="dcard">${R.avatar()}<span class="nm"><span class="n1">${DV.first} ${S}${DV.rating}</span><span class="n2">${DV.car}</span>${R.plate(DV.plate, true)}</span>${R.car('city', 96, 48, DV.car)}</div>
+            <div class="rate"><div class="ask">Ինչպե՞ս էր ուղևորությունը</div>${stars(0)}</div>
+            <div class="money"><div class="top"><span class="n">${R.amd(RD.fare)}</span>${paidChip('cash')}</div>
+              <div class="facts"><span>${ECO.km(RD.km)}</span><span>${RD.min} րոպե</span><span>${RD.pickupAt}–${RD.dropAt}</span></div>${collapsed}</div>
+            <div class="rows"><button>${R.i('receipt-text')}<span>Կտրոն</span><span class="ch">${R.i('chevron-right')}</span></button>
+              <button>${R.i('headphones')}<span>Խնդիր ուղևորության հետ</span><span class="ch">${R.i('chevron-right')}</span></button></div>
+          </div><div class="vfoot"><button class="btn" disabled>Ուղարկել</button><button class="btn-text">Բաց թողնել</button></div></section></div>`,
+        map: (s) => {
+          const T = ROUTES.pickupToDrop.pts
+          const m = R.map(s, { fit: T, padTL: [40, 110], padBR: [40, s.querySelector('#sheet').offsetHeight - 40] })
+          drawRoute(m, T, { weight: 5 })
+          htmlMarker(m, T[0], '<div class="pin-a"></div>', [18, 18])
+          htmlMarker(m, T[T.length - 1], '<div class="pin-b"></div>', [18, 18])
+          return m
+        } },
       { id: 'rate', label: 'Fare + rate', time: '9:51', note: 'Base 600 + 4,3 km × 90 + 6 min × 12 = 1 059, rounded to 1 100 ֏ (fixed fare) . Paid in cash, so no service fee (owner 2026-10-15/16: card, Apple Pay, Google Pay and NFC · POS carry the 2 %; cash and company do not). «Ուղարկել» is pinned, disabled until a star is chosen, so the layout does not jump. UX audit 2026-10-15 (Peak-End): the breakdown opens on «Գնի մանրամասները», as on the rated states — the fixed fare was agreed before the ride, and the end of the ride is the stars, not a «Կլորացում +41 ֏» line. Promo and card keep it open: there it explains why the number differs from the fare',
         html: () => page(`${tripHead()}${collapsed}${who}<div class="ask">Գնահատեք վարորդին</div>${stars(0)}`,
           '<button class="btn" disabled>Ուղարկել</button><button class="btn-text">Բաց թողնել</button>') },
