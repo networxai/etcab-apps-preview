@@ -81,7 +81,7 @@
 </head>
 <body>
 <main class="screen page" id="s">
-  <div class="appbar" data-s="location battery ios notif-denied">
+  <div class="appbar" data-s="location battery ios notif-denied microphone">
     <button class="iconbtn" aria-label="Հետ"><i data-lucide="arrow-left"></i></button>
   </div>
 
@@ -98,6 +98,34 @@
     </div>
     <div class="grow"></div>
     <div class="foot"><button class="btn btn-brand">Կարգավորել մարտկոցը</button></div>
+  </div>
+
+  <!-- ── checklist with free calls on (plan 2026-12-15 part 2, Task 9): the microphone is one more row. It is read,
+       never asked from the list; optional like the floating icon — a shift opens without it, the passenger then
+       rings the phone. ── -->
+  <div class="content" data-s="checklist-mic" style="top:70px">
+    <div class="ptitle">Հեռախոսի ստուգում</div>
+    <div class="psub">Որպեսզի պատվերները չկորչեն</div>
+    <div class="prog"><span id="ring45"></span><div><div class="t1">Մնաց 1 քայլ</div><div class="t2">Android · Honor</div></div></div>
+    <div class="group">
+      <div class="row"><span class="ic ok"><i data-lucide="bell-ring"></i></span><span class="txt"><span class="t1">Ծանուցումներ</span><span class="t2">Միացված է</span></span><span class="st ok"><i data-lucide="circle-check"></i></span></div>
+      <div class="row"><span class="ic ok"><i data-lucide="phone-incoming"></i></span><span class="txt"><span class="t1">Պատվերը՝ զանգի պես</span><span class="t2">Միացված է</span></span><span class="st ok"><i data-lucide="circle-check"></i></span></div>
+      <div class="row"><span class="ic ok"><i data-lucide="battery-full"></i></span><span class="txt"><span class="t1">Մարտկոցի խնայողություն</span><span class="t2">Առանց սահմանափակման</span></span><span class="st ok"><i data-lucide="circle-check"></i></span></div>
+      <button class="row"><span class="ic warn"><i data-lucide="mic"></i></span><span class="txt"><span class="t1">Խոսափող զանգերի համար</span><span class="t2 warn">Անջատված է</span></span><i class="chev" data-lucide="chevron-right"></i></button>
+      <div class="row"><span class="ic ok"><i data-lucide="map-pin"></i></span><span class="txt"><span class="t1">Դիրքը ֆոնում</span><span class="t2">Միշտ</span></span><span class="st ok"><i data-lucide="circle-check"></i></span></div>
+    </div>
+    <div class="grow"></div>
+    <div class="foot"><button class="btn btn-brand">Թույլատրել</button><button class="btn-text">Ոչ հիմա</button></div>
+  </div>
+
+  <!-- ── microphone: why, in one sentence, and that the number stays hidden. Only this button brings up the
+       system's question; after a refusal it opens Settings instead (the system will not ask twice). ── -->
+  <div class="content" data-s="microphone">
+    <div class="vis" aria-hidden="true"><span class="halo nd"></span><span class="halo h2 nd"></span><span class="pinc nd"><i data-lucide="mic"></i></span></div>
+    <div class="dtitle">Խոսափող զանգերի համար</div>
+    <div class="dbody">Որ ուղևորը կարողանա անվճար զանգել ձեզ հավելվածով։ Ձեր համարը ուղևորը չի տեսնի։</div>
+    <div class="grow"></div>
+    <div class="foot"><button class="btn btn-brand"><i data-lucide="mic"></i>Թույլատրել</button><button class="btn-text">Ոչ հիմա</button></div>
   </div>
 
   <!-- ── location: prominent disclosure BEFORE the OS prompt (Google Play, §10.4) ── -->
@@ -187,8 +215,10 @@
   D.init([
     ['checklist', 'Checklist 2/4'], ['location', 'Background location disclosure'], ['battery', 'Battery whitelist (OEM)'],
     ['ios', 'iOS: Time-Sensitive'], ['done', 'All ready'], ['notif-denied', 'Notifications denied for good → Settings'],
+    ['checklist-mic', 'Checklist · microphone for free calls'], ['microphone', 'Microphone for free calls'],
   ])
   const r24 = document.getElementById('ring24'); if (r24) r24.outerHTML = D.ring(64, 6, .5, '<span class="v">2/4</span>')
+  const r45 = document.getElementById('ring45'); if (r45) r45.outerHTML = D.ring(64, 6, .8, '<span class="v">4/5</span>')
   icons()
   D.noMap()
 </script>

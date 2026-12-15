@@ -68,6 +68,7 @@
   --danger-soft: #FAE9E9;
   --warn: #B45309;
   --danger: #C81E1E;
+  --danger-fill: #C81E1E; /* a filled red control under a white glyph (hang-up): the same in every mode, 5.9:1 */
 
   /* Map overlays */
   --route: #2F7D0A;         /* 4.7:1 on the light basemap */
