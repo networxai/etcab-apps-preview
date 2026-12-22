@@ -27,5 +27,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+      # GitHub can take a few seconds to list an artifact it has just stored (two failed publishes, 22 Dec).
+      - run: sleep 20
       - id: deployment
         uses: actions/deploy-pages@v4
